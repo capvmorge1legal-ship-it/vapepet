@@ -329,45 +329,116 @@ public partial class VapePet : Form
         try { ReorganizeMenu(); } catch (Exception ex) { GuardLog("меню", ex); }
         if (cloneVoice) EnsureVoiceServer(true);
 
+        // UI-thread scheduler: fixed legacy simulation rate, independent presentation rate.
         timer = new System.Windows.Forms.Timer();
-        timer.Interval = 33;
+        timer.Interval = 8;
+        var frameClock = System.Diagnostics.Stopwatch.StartNew();
+        double lastMs = 0, accumulator = 0, lastFrameMs = -100;
+        const double logicMs = 33.0, frameMs = 1000.0 / 60.0;
         timer.Tick += delegate
         {
-            long pf0 = prof ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            try { MenuClickAway(); GameGuard(); Step(); }
-            catch (Exception ex) { GuardLog("step", ex); }
-            bool menuUp = MenuOpen;
-            menuThrottleT = menuUp ? menuThrottleT + 1 : 0;
-            try { UpdateTick(); } catch { }
-            if (prof) ProfAdd(0, pf0);
+            double now = frameClock.Elapsed.TotalMilliseconds;
+            accumulator += Math.Min(132.0, Math.Max(0, now - lastMs));
+            lastMs = now;
+            while (accumulator >= logicMs)
+            {
+                accumulator -= logicMs;
+                CaptureMotion();
+                long pf0 = prof ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+                try { MenuClickAway(); GameGuard(); Step(); }
+                catch (Exception ex) { GuardLog("step", ex); }
+                bool menuUp = MenuOpen;
+                menuThrottleT = menuUp ? menuThrottleT + 1 : 0;
+                try { UpdateTick(); } catch { }
+                if (prof) ProfAdd(0, pf0);
+    
+                if (++fsCheckT >= 30) { fsCheckT = 0; FullscreenCheck(); }
+                bool calm = !menuUp && CalmNow();
+                calmT = calm ? calmT + 1 : 0;
+                try
+                {
+                    if (roamSoon > 0 && --roamSoon == 0 && !StartRoam(true) && (pendingMode >= 0 || mode == 0)) roamSoon = 15;
+                    if (roaming) { RoamStep(); }
+                    if (chaseSoon > 0 && --chaseSoon == 0 && !StartChase(true) && (pendingMode >= 0 || mode == 0)) chaseSoon = 15;
+                    if (chaseCool > 0) chaseCool--; if (frightWindow > 0) frightWindow--;
+                    if (chasing) { ChaseStep(); }
+                }
+                catch (Exception ex) { GuardLog("прогулка/сценка", ex); try { EndRoam(); } catch { } try { EndChase(); } catch { } }
+    
+            }
+            double interval = MenuOpen ? 198.0 : (calmT >= 15 ? 99.0 : frameMs);
+            if (now - lastFrameMs + 0.5 < interval) return;
+            // Advance deadline without accumulating timer rounding drift.
+            lastFrameMs = now - Math.Min(interval, Math.Max(0, now - lastFrameMs - interval));
+            motionAlpha = (float)(accumulator / logicMs);
             try
             {
-                if (++fsCheckT >= 30) { fsCheckT = 0; FullscreenCheck(); }
                 if (!fsHidden)
                 {
-                    bool calm = !menuUp && CalmNow();
-                    calmT = calm ? calmT + 1 : 0;
-                    if (menuUp ? menuThrottleT % 6 == 1 : (calmT < 15 || calmT % 3 == 0)) RenderFrame();
+                    RenderSmoothMotion();
                     WindowGuard();
                 }
+                if (roaming && roamWin != null) RenderSmoothRoam();
+                if (chasing && chaseWin != null) chaseWin.Render();
             }
             catch (Exception ex) { RenderFailed(ex); }
             if (prof) ProfTick();
-            try
-            {
-                if (roamSoon > 0 && --roamSoon == 0 && !StartRoam(true) && (pendingMode >= 0 || mode == 0)) roamSoon = 15;
-                if (roaming) { RoamStep(); if (roaming && roamWin != null) roamWin.Render(); }
-                if (chaseSoon > 0 && --chaseSoon == 0 && !StartChase(true) && (pendingMode >= 0 || mode == 0)) chaseSoon = 15;
-                if (chaseCool > 0) chaseCool--; if (frightWindow > 0) frightWindow--;
-                if (chasing) { ChaseStep(); if (chasing && chaseWin != null) chaseWin.Render(); }
-            }
-            catch (Exception ex) { GuardLog("прогулка/сценка", ex); try { EndRoam(); } catch { } try { EndChase(); } catch { } }
         };
         Microsoft.Win32.SystemEvents.SessionSwitch += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.PowerModeChanged += delegate { needReset = 3; };
         timer.Start();
         if (wxShow) FetchWeather();
+    }
+
+    // Previous simulation positions are used only for presentation, never for decisions.
+    readonly Dictionary<Cat, (float X, float Y, float Z)> motionPrevious = new Dictionary<Cat, (float, float, float)>();
+    float motionAlpha = 1f, previousRoamX, previousRoamY;
+    bool previousRoaming;
+    void CaptureMotion()
+    {
+        motionPrevious.Clear();
+        if (me != null) motionPrevious[me] = (me.X, me.Y, me.Z);
+        foreach (Cat c in guests) motionPrevious[c] = (c.X, c.Y, c.Z);
+        previousRoaming = roaming;
+        previousRoamX = rx; previousRoamY = ry;
+    }
+    float SmoothCoordinate(float before, float after)
+    {
+        // Do not tween teleports or scene changes across the desktop.
+        return Math.Abs(after - before) > U(24) ? after : before + (after - before) * motionAlpha;
+    }
+    void RenderSmoothMotion()
+    {
+        var restore = new List<(Cat C, float X, float Y, float Z)>();
+        void Interpolate(Cat c)
+        {
+            if (c == null || (c == me && dragging) || !motionPrevious.TryGetValue(c, out var old)) return;
+            restore.Add((c, c.X, c.Y, c.Z));
+            c.X = SmoothCoordinate(old.X, c.X);
+            c.Y = SmoothCoordinate(old.Y, c.Y);
+            c.Z = Math.Abs(old.Z - c.Z) > 0.5f ? c.Z : old.Z + (c.Z - old.Z) * motionAlpha;
+        }
+        try
+        {
+            Interpolate(me);
+            foreach (Cat c in guests) Interpolate(c);
+            RenderFrame();
+        }
+        finally
+        {
+            foreach (var v in restore) { v.C.X = v.X; v.C.Y = v.Y; v.C.Z = v.Z; }
+        }
+    }
+    void RenderSmoothRoam()
+    {
+        float x = rx, y = ry;
+        try
+        {
+            if (previousRoaming) { rx = SmoothCoordinate(previousRoamX, x); ry = SmoothCoordinate(previousRoamY, y); }
+            roamWin.Render();
+        }
+        finally { rx = x; ry = y; }
     }
 
     void ApplySize()
