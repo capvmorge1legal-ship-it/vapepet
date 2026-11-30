@@ -11,7 +11,7 @@ partial class VapePet
     public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false;
     public Point? weatherWidgetPos, infoWidgetPos, musicWidgetPos, quickWidgetPos;
     public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
-    ToolStripMenuItem weatherToggle, infoToggle, musicToggle, quickToggle, floatingToggle, networkToggle;
+    ToolStripMenuItem weatherToggle, infoToggle, musicToggle, quickToggle, floatingToggle, networkToggle, mainNetworkToggle;
     int widgetsTick;
     bool uiPreviewData;
 
@@ -62,6 +62,7 @@ partial class VapePet
         if (weatherToggle != null) weatherToggle.Checked = wxShow;
         if (infoToggle != null) infoToggle.Checked = panelShow;
         if (networkToggle != null) networkToggle.Checked = panelShow;
+        if (mainNetworkToggle != null) mainNetworkToggle.Checked = panelShow && floatingWidgets;
         if (musicToggle != null) musicToggle.Checked = musicWidgetShow;
         if (quickToggle != null) quickToggle.Checked = quickWidgetShow;
         if (floatingToggle != null) floatingToggle.Checked = floatingWidgets;
@@ -111,7 +112,7 @@ partial class VapePet
             try { if (w != null && !w.IsDisposed && w.Visible) w.Invalidate(); } catch { }
     }
 
-    static readonly Rectangle InfoExpand = new Rectangle(280, 5, 35, 32);
+    static readonly Rectangle InfoExpand = new Rectangle(257, 5, 31, 32);
     static Rectangle InfoRowBounds(int index) => new Rectangle(13, 45 + index * 30, 294, 28);
 
     void DrawWidgetShell(Graphics g, Rectangle r, string title, Color accent, string icon = "")
@@ -380,7 +381,7 @@ partial class VapePet
         // equalizer
         using(Pen eq=new Pen(mediaPlaying?MenuAc:Color.FromArgb(110,125,145),2.2f))
         {
-            float ex=r.Width-28;
+            float ex=r.Width-54;
             g.DrawLine(eq,ex-8,32,ex-8,47); g.DrawLine(eq,ex-3,27,ex-3,47); g.DrawLine(eq,ex+2,35,ex+2,47);
         }
     }
@@ -510,6 +511,8 @@ partial class VapePet
         }
 
         Point LogicalPoint(Point point) => new Point(point.X * baseSize.Width / Width, point.Y * baseSize.Height / Height);
+        Rectangle CloseBounds => new Rectangle(baseSize.Width - 29, 5, 24, 24);
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
@@ -517,6 +520,15 @@ partial class VapePet
             float sx = Width / (float)baseSize.Width, sy = Height / (float)baseSize.Height;
             e.Graphics.ScaleTransform(sx, sy);
             draw(e.Graphics, new Rectangle(0, 0, baseSize.Width, baseSize.Height));
+            Rectangle close = CloseBounds;
+            using (SolidBrush closeBg = new SolidBrush(Color.FromArgb(145, 15, 20, 31)))
+                e.Graphics.FillEllipse(closeBg, close);
+            using (Pen closePen = new Pen(Color.FromArgb(225, 240, 244, 250), 1.7f))
+            {
+                closePen.StartCap = closePen.EndCap = LineCap.Round;
+                e.Graphics.DrawLine(closePen, close.Left + 7, close.Top + 7, close.Right - 7, close.Bottom - 7);
+                e.Graphics.DrawLine(closePen, close.Right - 7, close.Top + 7, close.Left + 7, close.Bottom - 7);
+            }
             e.Graphics.Restore(st);
             // resize grip
             using (Pen gp = new Pen(Color.FromArgb(105, 160, 174, 194), 1f))
@@ -568,7 +580,8 @@ partial class VapePet
                 Cursor = Cursors.SizeNWSE; return;
             }
             bool overGrip = e.X >= Width - 18 && e.Y >= Height - 18;
-            if (!dragging) { Cursor = overGrip ? Cursors.SizeNWSE : Cursors.Default; return; }
+            bool overClose = CloseBounds.Contains(LogicalPoint(e.Location));
+            if (!dragging) { Cursor = overGrip ? Cursors.SizeNWSE : overClose ? Cursors.Hand : Cursors.Default; return; }
             Point cur = Cursor.Position;
             if (Math.Abs(cur.X - downMouse.X) > 3 || Math.Abs(cur.Y - downMouse.Y) > 3) moved = true;
             if (moved) Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);
@@ -600,7 +613,12 @@ partial class VapePet
             if (!allowClick || !ClientRectangle.Contains(release)) return;
 
             Point logical = LogicalPoint(downClient);
-            if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
+            if (CloseBounds.Contains(logical))
+            {
+                hide();
+                p.SyncFloatingVisibility();
+            }
+            else if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
             else if (id == "quick") p.QuickActionClick(logical);
             else if (id == "music") p.MusicWidgetClick(logical);
             else if (id == "info")

@@ -217,6 +217,23 @@ partial class VapePet
         ToolStripMenuItem scenes = new ToolStripMenuItem("Сценки", Badge("★", Color.FromArgb(150, 110, 226)));
         ToolStripMenuItem tools = new ToolStripMenuItem("Инструменты", Badge("⚒", Color.FromArgb(70, 170, 120)));
         ToolStripMenuItem sets = new ToolStripMenuItem("Настройки", Badge("⚙", Color.FromArgb(110, 118, 140)));
+        ToolStripMenuItem network = new ToolStripMenuItem("VPN и интернет", Badge("⌁", Color.FromArgb(35, 205, 200)));
+        ToolStripMenuItem networkWidget = new ToolStripMenuItem("Показывать панель VPN и интернета", null, delegate (object o, EventArgs e)
+        {
+            panelShow = !panelShow;
+            if (panelShow) floatingWidgets = true;
+            ((ToolStripMenuItem)o).Checked = panelShow;
+            SaveSettings();
+            EnsureFloatingWidgets();
+            SyncFloatingVisibility();
+        });
+        mainNetworkToggle = networkWidget;
+        networkWidget.Checked = panelShow && floatingWidgets;
+        MakeToggle(networkWidget);
+        network.DropDownItems.Add(networkWidget);
+        network.DropDownItems.Add("Открыть VPN", Badge("↗", Color.FromArgb(70, 170, 120)), delegate { OpenVpnApp(); });
+        network.DropDownItems.Add("Проверить скорость интернета", Badge("⇅", Color.FromArgb(80, 150, 230)), delegate { SpeedTest(); });
+        network.DropDownItems.Add("Открыть большую панель", Badge("▦", Color.FromArgb(90, 150, 240)), delegate { BigOpen(); });
 
         // --- сценки
         scenes.DropDownItems.Add(MenuHeader("Котик"));
@@ -346,6 +363,7 @@ partial class VapePet
         menu.Items.Insert(at++, stHead); menu.Items.Insert(at++, stBox);
         if (links != null) { menu.Items.Remove(links); links.Image = Badge("↗", Color.FromArgb(80, 150, 230)); menu.Items.Insert(at++, links); }
         if (clip != null) { menu.Items.Remove(clip); clip.Image = Badge("⎘", Color.FromArgb(150, 110, 226)); menu.Items.Insert(at++, clip); }
+        menu.Items.Insert(at++, network);
         menu.Items.Insert(at++, new ToolStripSeparator());
         menu.Items.Insert(at++, scenes);
         menu.Items.Insert(at++, tools);

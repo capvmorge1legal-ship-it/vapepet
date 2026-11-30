@@ -414,7 +414,23 @@ partial class VapePet
                 {
                     if (!rows[i].R.Contains(c)) continue;
                     if (rows[i].Kind == 1 || rows[i].Kind == 3 || (HomeTab && rows[i].Text == "Монитор")) hr = i;
-                    if (rows[i].Kind == 2) for (int k = 0; k < rows[i].ChoiceR.Count; k++) if (rows[i].ChoiceR[k].Contains(c)) { hr = i; hc = k; }
+                    if (rows[i].Kind == 2)
+                    {
+                        if (HomeTab && rows[i].Text.StartsWith("Размер", StringComparison.OrdinalIgnoreCase) && rows[i].ChoiceR.Count > 0)
+                        {
+                            hr = i;
+                            hc = 0;
+                            int best = int.MaxValue;
+                            for (int k = 0; k < rows[i].ChoiceR.Count; k++)
+                            {
+                                int distance = Math.Abs(c.X - (rows[i].ChoiceR[k].Left + rows[i].ChoiceR[k].Width / 2));
+                                if (distance < best) { best = distance; hc = k; }
+                            }
+                        }
+                        else
+                            for (int k = 0; k < rows[i].ChoiceR.Count; k++)
+                                if (rows[i].ChoiceR[k].Contains(c)) { hr = i; hc = k; }
+                    }
                 }
             }
             if (ht != hoverTab || hr != hoverRow || hc != hoverChoice) { hoverTab = ht; hoverRow = hr; hoverChoice = hc; Cursor = (ht >= 0 || hr >= 0 || CloseR.Contains(e.Location) || MinR.Contains(e.Location)) ? Cursors.Hand : Cursors.Default; Invalidate(); } else if (e.Y < TitleH) Invalidate(new Rectangle(0,0,ClientSize.Width,TitleH));

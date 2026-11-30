@@ -20,6 +20,7 @@ partial class VapePet
     volatile bool wxOk, wxBusy; float wxTemp, wxFeels, wxWind; int wxCode = -1, wxCloud; bool wxIsDay = true; string wxErr;
     DateTime wxSunrise = DateTime.MinValue, wxSunset = DateTime.MinValue;
     int lastWxFetchTick = -100000, thunderT, nextThunder = 300;
+    bool widgetUiMigrated333;
     float forceNight = -1; // для отладки
     List<float[]> clouds = new List<float[]>(), fogBanks = new List<float[]>();
 
@@ -70,6 +71,7 @@ partial class VapePet
                 if (k == "floating_widgets") floatingWidgets = val != "0";
                 if (k == "music_widget") musicWidgetShow = val != "0";
                 if (k == "quick_widget") quickWidgetShow = val != "0";
+                if (k == "widgets_ui_333") widgetUiMigrated333 = val == "1";
                 if (k == "widget_weather") weatherWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
@@ -97,6 +99,12 @@ partial class VapePet
                 if (k == "voice_clone") cloneVoice = val != "0";
                 if (k == "voice_dir" && val.Length > 0) voiceDir = val;
             }
+            if (!widgetUiMigrated333)
+            {
+                floatingWidgets = true;
+                panelShow = true;
+                widgetUiMigrated333 = true;
+            }
             if (aiKey.Length == 0 && aiFormat == "anthropic") { aiFormat = "openai"; aiUrl = GeminiUrl; aiModel = "gemini-3.8-flash"; }
         }
         catch { }
@@ -116,6 +124,7 @@ partial class VapePet
             sl.Add("floating_widgets=" + (floatingWidgets ? "1" : "0"));
             sl.Add("music_widget=" + (musicWidgetShow ? "1" : "0"));
             sl.Add("quick_widget=" + (quickWidgetShow ? "1" : "0"));
+            sl.Add("widgets_ui_333=" + (widgetUiMigrated333 ? "1" : "0"));
             sl.Add("widget_weather=" + WidgetPoint(weatherWidgetPos));
             sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
             sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
