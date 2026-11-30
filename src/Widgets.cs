@@ -7,7 +7,7 @@ using System.Windows.Forms;
 partial class VapePet
 {
     FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat;
-    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = true;
+    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false;
     public Point weatherWidgetPos = Point.Empty, infoWidgetPos = Point.Empty, musicWidgetPos = Point.Empty, quickWidgetPos = Point.Empty;
     int widgetsTick;
 
