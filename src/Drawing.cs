@@ -185,11 +185,11 @@ partial class VapePet
         {
             g.Clear(Color.Transparent);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (on) { DrawWeatherWidget(g); DrawHud(g); } else panelHits.Clear();
+            if (on && !floatingWidgets) { DrawWeatherWidget(g); DrawHud(g); } else panelHits.Clear();
         }
         RectangleF r = RectangleF.Empty;
-        if (on && WxVisible) r = WidgetRect();
-        if (on && !panelCardRect.IsEmpty) r = r.IsEmpty ? panelCardRect : RectangleF.Union(r, panelCardRect);
+        if (on && !floatingWidgets && WxVisible) r = WidgetRect();
+        if (on && !floatingWidgets && !panelCardRect.IsEmpty) r = r.IsEmpty ? panelCardRect : RectangleF.Union(r, panelCardRect);
         Rectangle ri = Rectangle.Round(RectangleF.Inflate(r, 3, 3));
         ri.Intersect(new Rectangle(0, 0, Width, Height));
         hudRect = ri;
