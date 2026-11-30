@@ -28,6 +28,39 @@ partial class VapePet
         settingsWin.ShowTab(tab);
     }
 
+    public static int RenderSettingsPreview(string path)
+    {
+        try
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Application.SetHighDpiMode(HighDpiMode.SystemAware);
+            Application.SetDefaultFont(new Font(new FontFamily("Microsoft Sans Serif"), 8.25f));
+            Application.EnableVisualStyles();
+            using (VapePet p = new VapePet(96f))
+            {
+                p.OpenSettings(null);
+                Application.DoEvents();
+                SettingsWin f = p.settingsWin;
+                if (f == null) return 2;
+                f.Refresh(); Application.DoEvents();
+                using (Bitmap bmp = new Bitmap(f.ClientSize.Width, f.ClientSize.Height, PixelFormat.Format32bppArgb))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.ClientSize));
+                    string dir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    bmp.Save(path, ImageFormat.Png);
+                }
+                f.Close();
+            }
+            return File.Exists(path) ? 0 : 3;
+        }
+        catch (Exception ex)
+        {
+            try { File.WriteAllText(path + ".error.txt", ex.ToString()); } catch { }
+            return 1;
+        }
+    }
+
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
