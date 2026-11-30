@@ -32,6 +32,8 @@ partial class VapePet
         return n;
     }
 
+    bool widgetLayoutMigrated331;
+
     void LoadSettings()
     {
         try
@@ -77,6 +79,7 @@ partial class VapePet
                 if (k == "widget_info_size") infoWidgetSize = ParseWidgetSize(val);
                 if (k == "widget_music_size") musicWidgetSize = ParseWidgetSize(val);
                 if (k == "widget_quick_size") quickWidgetSize = ParseWidgetSize(val);
+                if (k == "widget_layout_331") widgetLayoutMigrated331 = val == "1";
                 if (k == "autoupd") autoUpdate = val != "0";
                 if (k == "hidefs") hideInFullscreen = val != "0";
                 if (k == "monitor") petMonitor = val;
@@ -96,13 +99,13 @@ partial class VapePet
                 if (k == "voice_clone") cloneVoice = val != "0";
                 if (k == "voice_dir" && val.Length > 0) voiceDir = val;
             }
-            if (savedVer == "3.3.0")
+            if (savedVer == "3.3.0" && !widgetLayoutMigrated331)
             {
-                // 3.3.0 впервые включала все плавающие карточки и сохраняла старые крупные позиции.
-                // В 3.3.1 начинаем с аккуратной раскладки и не показываем quick actions без запроса.
+                // Одноразовая миграция неудачной раскладки 3.3.0.
                 quickWidgetShow = false;
                 weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = Point.Empty;
                 weatherWidgetSize = infoWidgetSize = musicWidgetSize = quickWidgetSize = Size.Empty;
+                widgetLayoutMigrated331 = true;
             }
             if (aiKey.Length == 0 && aiFormat == "anthropic") { aiFormat = "openai"; aiUrl = GeminiUrl; aiModel = "gemini-3.8-flash"; }
         }
@@ -131,6 +134,7 @@ partial class VapePet
             sl.Add("widget_info_size=" + WidgetSize(infoWidgetSize));
             sl.Add("widget_music_size=" + WidgetSize(musicWidgetSize));
             sl.Add("widget_quick_size=" + WidgetSize(quickWidgetSize));
+            sl.Add("widget_layout_331=" + (widgetLayoutMigrated331 ? "1" : "0"));
             sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
             sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + AppVersion);
             sl.Add("links=1");
