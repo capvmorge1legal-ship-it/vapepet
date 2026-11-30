@@ -3,6 +3,7 @@ using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using Windows.Media.Control;
+using Windows.Storage.Streams;
 
 partial class VapePet
 {
@@ -10,6 +11,7 @@ partial class VapePet
     GlobalSystemMediaTransportControlsSession mediaSession;
     string mediaTitle = "", mediaArtist = "", mediaSource = "";
     bool mediaPlaying, mediaBusy;
+    Bitmap mediaArtwork;
     TimeSpan mediaPosition, mediaDuration;
     int mediaPollT;
 
@@ -54,6 +56,30 @@ partial class VapePet
             {
                 mediaTitle = p.Title ?? "";
                 mediaArtist = p.Artist ?? "";
+                try
+                {
+                    if (p.Thumbnail != null)
+                    {
+                        using (IRandomAccessStreamWithContentType rs = await p.Thumbnail.OpenReadAsync())
+                        {
+                            uint len = (uint)Math.Min(rs.Size, 8 * 1024 * 1024);
+                            using (DataReader dr = new DataReader(rs))
+                            {
+                                await dr.LoadAsync(len);
+                                byte[] data = new byte[len];
+                                dr.ReadBytes(data);
+                                using (MemoryStream ms = new MemoryStream(data))
+                                using (Image im = Image.FromStream(ms))
+                                {
+                                    Bitmap copy = new Bitmap(im);
+                                    Bitmap old = mediaArtwork; mediaArtwork = copy;
+                                    if (old != null) old.Dispose();
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
             var pi = s.GetPlaybackInfo();
             mediaPlaying = pi != null && pi.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
