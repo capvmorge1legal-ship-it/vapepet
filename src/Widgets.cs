@@ -78,10 +78,13 @@ partial class VapePet
             g.FillPath(b, p);
             using (Pen edge = new Pen(Color.FromArgb(210, accent), 1.4f)) g.DrawPath(edge, p);
         }
+        using (Pen spray = new Pen(Color.FromArgb(145, 35, 205, 200), 2f)) { spray.StartCap = spray.EndCap = LineCap.Round; g.DrawLine(spray, 12, 8, 74, 4); }
+        using (Pen orange = new Pen(Color.FromArgb(165, 255, 157, 52), 1.7f)) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, r.Width - 82, -10, 70, 34, 8, 120); }
         using (Font ft = new Font("Segoe UI Semibold", 11f, FontStyle.Bold))
         using (SolidBrush tb = new SolidBrush(Color.FromArgb(245, 248, 252)))
             g.DrawString(title, ft, tb, 18, 12);
         using (Pen line = new Pen(Color.FromArgb(65, 86, 110))) g.DrawLine(line, 16, 38, r.Width - 16, 38);
+        using (SolidBrush d = new SolidBrush(Color.FromArgb(75, 255, 157, 52))) { g.FillEllipse(d, r.Width - 27, 10, 5, 5); g.FillEllipse(d, r.Width - 19, 15, 3, 3); }
     }
 
     void DrawWeatherFloat(Graphics g, Rectangle r)
