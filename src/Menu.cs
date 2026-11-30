@@ -51,7 +51,8 @@ partial class VapePet
     }
 
     // ================= удобное меню: меньше пунктов, понятные группы, тумблеры =================
-    static readonly Color MenuBg = Color.FromArgb(30, 32, 42), MenuHi = Color.FromArgb(58, 48, 40), MenuAc = Color.FromArgb(255, 158, 64);
+    static readonly Color MenuBg = Color.FromArgb(19, 24, 36), MenuHi = Color.FromArgb(58, 43, 31), MenuAc = Color.FromArgb(255, 157, 52);
+    static readonly Color MenuTeal = Color.FromArgb(35, 205, 200), MenuLine = Color.FromArgb(61, 76, 101);
 
     // значок: цветной скруглённый квадратик с белым символом
     static Bitmap Badge(string glyph, Color c)
