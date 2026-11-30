@@ -463,6 +463,7 @@ partial class VapePet
         if (dlDoneT > 0) dlDoneT--;
         AlarmStep();
         MediaTick();
+        WidgetsTick();
         if (usefulTick % (30 * 600) == 300) CheckDisk();
     }
 
