@@ -9,8 +9,9 @@ partial class VapePet
 {
     FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat;
     public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false;
-    public Point weatherWidgetPos = Point.Empty, infoWidgetPos = Point.Empty, musicWidgetPos = Point.Empty, quickWidgetPos = Point.Empty;
+    public Point? weatherWidgetPos, infoWidgetPos, musicWidgetPos, quickWidgetPos;
     public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
+    ToolStripMenuItem weatherToggle, infoToggle, musicToggle, quickToggle, floatingToggle, networkToggle;
     int widgetsTick;
     bool uiPreviewData;
 
@@ -28,29 +29,29 @@ partial class VapePet
         SyncFloatingVisibility();
     }
 
-    FloatingWidget NewWidget(string id, Size baseSize, Point saved, Size savedSize, Action<Graphics, Rectangle> draw, Action hide)
+    FloatingWidget NewWidget(string id, Size baseSize, Point? saved, Size savedSize, Action<Graphics, Rectangle> draw, Action hide)
     {
         Rectangle wa = PetScreen.WorkingArea;
         Size actualSize = savedSize.Width > 0 && savedSize.Height > 0 ? savedSize : baseSize;
         Point pos;
-        if (saved != Point.Empty) pos = saved;
+        if (saved.HasValue) pos = saved.Value;
         else if (id == "weather") pos = new Point(wa.Left + 24, wa.Top + 24);
         else if (id == "info") pos = new Point(wa.Left + 24, wa.Top + 190);
         else if (id == "quick") pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 24);
         else pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 262);
         FloatingWidget w = new FloatingWidget(this, id, baseSize, actualSize, pos, draw, hide);
-        w.MovedByUser = delegate (Point p) {
+        w.LayoutChanged = delegate (Point p, Size? size) {
             if (id == "weather") weatherWidgetPos = p;
             else if (id == "info") infoWidgetPos = p;
             else if (id == "music") musicWidgetPos = p;
             else quickWidgetPos = p;
-            SaveSettings();
-        };
-        w.ResizedByUser = delegate (Size z) {
-            if (id == "weather") weatherWidgetSize = z;
-            else if (id == "info") infoWidgetSize = z;
-            else if (id == "music") musicWidgetSize = z;
-            else quickWidgetSize = z;
+            if (size.HasValue)
+            {
+                if (id == "weather") weatherWidgetSize = size.Value;
+                else if (id == "info") infoWidgetSize = size.Value;
+                else if (id == "music") musicWidgetSize = size.Value;
+                else quickWidgetSize = size.Value;
+            }
             SaveSettings();
         };
         return w;
@@ -58,17 +59,24 @@ partial class VapePet
 
     void SyncFloatingVisibility()
     {
+        if (weatherToggle != null) weatherToggle.Checked = wxShow;
+        if (infoToggle != null) infoToggle.Checked = panelShow;
+        if (networkToggle != null) networkToggle.Checked = panelShow;
+        if (musicToggle != null) musicToggle.Checked = musicWidgetShow;
+        if (quickToggle != null) quickToggle.Checked = quickWidgetShow;
+        if (floatingToggle != null) floatingToggle.Checked = floatingWidgets;
+        UpdateWeatherMenu();
         if (!floatingWidgets) { HideFloatingWidgets(); return; }
         SetWidgetVisible(weatherFloat, wxShow);
         SetWidgetVisible(infoFloat, panelShow);
-        SetWidgetVisible(musicFloat, musicWidgetShow && mediaSession != null);
+        SetWidgetVisible(musicFloat, musicWidgetShow);
         SetWidgetVisible(quickFloat, quickWidgetShow);
     }
 
-    static void SetWidgetVisible(Form f, bool on)
+    static void SetWidgetVisible(FloatingWidget f, bool on)
     {
         if (f == null || f.IsDisposed) return;
-        if (on) { if (!f.Visible) f.Show(); }
+        if (on) { f.KeepOnScreen(); if (!f.Visible) f.Show(); }
         else if (f.Visible) f.Hide();
     }
 
@@ -86,7 +94,7 @@ partial class VapePet
 
     void ResetWidgetLayout()
     {
-        weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = Point.Empty;
+        weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = null;
         weatherWidgetSize = infoWidgetSize = musicWidgetSize = quickWidgetSize = Size.Empty;
         foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat })
             try { if (f != null && !f.IsDisposed) f.Close(); } catch { }
@@ -103,7 +111,10 @@ partial class VapePet
             try { if (w != null && !w.IsDisposed && w.Visible) w.Invalidate(); } catch { }
     }
 
-    void DrawWidgetShell(Graphics g, Rectangle r, string title, Color accent)
+    static readonly Rectangle InfoExpand = new Rectangle(280, 5, 35, 32);
+    static Rectangle InfoRowBounds(int index) => new Rectangle(13, 45 + index * 30, 294, 28);
+
+    void DrawWidgetShell(Graphics g, Rectangle r, string title, Color accent, string icon = "")
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
@@ -113,15 +124,21 @@ partial class VapePet
             using (LinearGradientBrush b = new LinearGradientBrush(card, Color.FromArgb(250, 28, 35, 49), Color.FromArgb(252, 16, 21, 32), 90f))
                 g.FillPath(b, p);
             using (Pen glow = new Pen(Color.FromArgb(55, accent), 4f)) g.DrawPath(glow, p);
-            using (Pen edge = new Pen(Color.FromArgb(205, accent), 1.2f)) g.DrawPath(edge, p);
+            using (LinearGradientBrush border = new LinearGradientBrush(card, accent, Color.FromArgb(247, 159, 107), 35f))
+            using (Pen edge = new Pen(border, 1.6f)) g.DrawPath(edge, p);
         }
         using (Pen shine = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
             g.DrawLine(shine, 18, 35, r.Width - 18, 35);
 
-        using (Font ft = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font ft = new Font("Segoe UI Semibold", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (SolidBrush tb = new SolidBrush(Color.FromArgb(245, 248, 252)))
-            g.DrawString(title, ft, tb, 16, 14);
+            g.DrawString(title, ft, tb, icon.Length == 0 ? 16 : 51, 10);
+        if (icon == "lightning")
+            using (Brush ib = new SolidBrush(MenuAc))
+                g.FillPolygon(ib, new[] { new Point(30, 8), new Point(19, 23), new Point(26, 23),
+                    new Point(22, 35), new Point(39, 17), new Point(30, 17), new Point(35, 8) });
 
+        if (title.Length == 0) return;
         using (Pen art = new Pen(Color.FromArgb(145, accent), 2f))
         {
             art.StartCap = art.EndCap = LineCap.Round;
@@ -137,15 +154,15 @@ partial class VapePet
 
     void DrawWeatherFloat(Graphics g, Rectangle r)
     {
-        Color ac = Color.FromArgb(76, 205, 218);
-        DrawWidgetShell(g, r, string.IsNullOrWhiteSpace(wxCity) ? "Погода" : wxCity, ac);
+        Color ac = Color.FromArgb(255, 192, 101);
+        DrawWidgetShell(g, r, "", ac);
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-        Rectangle sky = new Rectangle(10, 38, r.Width - 20, r.Height - 48);
-        using (GraphicsPath sp = RoundRect(sky.X, sky.Y, sky.Width, sky.Height, 10))
+        Rectangle sky = new Rectangle(4, 4, r.Width - 8, r.Height - 8);
+        using (GraphicsPath sp = RoundRect(sky.X, sky.Y, sky.Width, sky.Height, 12))
         {
             GraphicsState st = g.Save(); g.SetClip(sp);
-            using (LinearGradientBrush sb = new LinearGradientBrush(sky, Color.FromArgb(61, 70, 118), Color.FromArgb(27, 32, 59), 90f)) g.FillRectangle(sb, sky);
+            using (LinearGradientBrush sb = new LinearGradientBrush(sky, Color.FromArgb(24, 27, 54), Color.FromArgb(83, 59, 90), 90f)) g.FillRectangle(sb, sky);
             using (SolidBrush star = new SolidBrush(Color.FromArgb(125, 235, 240, 255)))
             {
                 for (int i = 0; i < 28; i++)
@@ -175,7 +192,15 @@ partial class VapePet
             g.Restore(st);
         }
 
-        using (Font temp = new Font("Segoe UI Semibold", 34f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font city = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (StringFormat cityFormat = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+            g.DrawString(string.IsNullOrWhiteSpace(wxCity) ? "Погода" : wxCity, city, Brushes.White,
+                new RectangleF(39, 9, r.Width - 55, 24), cityFormat);
+        g.FillPolygon(Brushes.WhiteSmoke, new[] { new Point(17, 20), new Point(29, 20), new Point(23, 29) });
+        g.FillEllipse(Brushes.WhiteSmoke, 17, 13, 12, 12);
+        g.FillEllipse(Brushes.MidnightBlue, 21, 17, 4, 4);
+
+        using (Font temp = new Font("Segoe UI Semibold", 42f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (Font mid = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (Font small = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
         using (Brush white = new SolidBrush(Color.FromArgb(248, 250, 253)))
@@ -188,21 +213,35 @@ partial class VapePet
             }
             int t = (int)Math.Round(wxTemp), fl = (int)Math.Round(wxFeels);
             string ts = (t < 0 ? "−" + (-t) : (t > 0 ? "+" + t : "0")) + "°";
-            g.DrawString(ts, temp, white, 24, 63);
-            g.DrawString(WxText(wxCode), mid, white, 118, 70);
-            g.DrawString("Ощущается " + (fl < 0 ? "−" + (-fl) : fl.ToString()) + "°", small, dim, 119, 95);
-            g.DrawString("ветер " + wxWind.ToString("0") + " м/с", small, dim, 119, 114);
+            g.DrawString(ts, temp, white, 78, 33);
+            g.DrawString(WxText(wxCode), mid, white, 81, 86);
+            g.DrawString("Ощущается " + (fl < 0 ? "−" + (-fl) : fl.ToString()) + "°", small, dim, 82, 107);
+            g.DrawString("Ветер " + wxWind.ToString("0") + " м/с", small, dim, 82, 122);
+        }
+
+        if (wxCode == 0)
+        {
+            using (Brush sun = new SolidBrush(Color.FromArgb(255, 208, 104))) g.FillEllipse(sun, r.Width - 83, 46, 42, 42);
+            return;
         }
 
         using (SolidBrush cloud = new SolidBrush(Color.FromArgb(225, 238, 242, 250)))
         using (Pen cloudEdge = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
         {
-            float cx = r.Width - 53, cy = 77;
+            float cx = r.Width - 53, cy = 69;
             g.FillEllipse(cloud, cx - 28, cy - 3, 30, 19);
             g.FillEllipse(cloud, cx - 13, cy - 17, 30, 30);
             g.FillEllipse(cloud, cx + 3, cy - 5, 28, 20);
             g.FillRectangle(cloud, cx - 22, cy + 2, 45, 12);
             g.DrawArc(cloudEdge, cx - 13, cy - 17, 30, 30, 190, 155);
+            if (wxCode >= 51)
+            {
+                bool snow = (wxCode >= 71 && wxCode <= 77) || wxCode == 85 || wxCode == 86;
+                using (Pen streak = new Pen(snow ? Color.WhiteSmoke : Color.FromArgb(126, 204, 255), 2f))
+                    for (int i = -13; i <= 13; i += 13)
+                        if (snow) g.DrawEllipse(streak, cx + i, cy + 20, 3, 3);
+                        else g.DrawLine(streak, cx + i + 3, cy + 19, cx + i, cy + 27);
+            }
         }
     }
 
@@ -218,16 +257,17 @@ partial class VapePet
 
     void DrawInfoFloat(Graphics g, Rectangle r)
     {
-        DrawWidgetShell(g, r, "VapePet", Color.FromArgb(76, 205, 218));
+        DrawWidgetShell(g, r, "VapePet", Color.FromArgb(76, 205, 218), " ");
+        Paw(g, 30, 25, 10, MenuAc);
         List<PRow> rows = uiPreviewData ? PreviewPanelRows() : PanelRows();
-        float y = 45;
         using (Font f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
         {
             int shown = Math.Min(5, rows.Count);
             for (int i = 0; i < shown; i++)
             {
                 PRow pr = rows[i];
-                RectangleF rr = new RectangleF(13, y, r.Width - 26, 29);
+                RectangleF rr = InfoRowBounds(i);
+                float y = rr.Y;
                 using (GraphicsPath p = RoundRect(rr.X, rr.Y, rr.Width, rr.Height, 8))
                 using (LinearGradientBrush b = new LinearGradientBrush(rr, Color.FromArgb(52, 47, 64, 85), Color.FromArgb(35, 29, 39, 56), 0f))
                     g.FillPath(b, p);
@@ -241,15 +281,16 @@ partial class VapePet
                 }
                 using (Brush tb = new SolidBrush(pr.TextC))
                     g.DrawString(pr.Text, f, tb, new RectangleF(tx, y + 6, rr.Right - tx - 8, 18));
-                y += 32;
             }
         }
         // tiny expand glyph, drawn instead of font symbol
         using (Pen p = new Pen(Color.FromArgb(205, 230, 235, 245), 1.7f))
         {
             p.StartCap = p.EndCap = LineCap.Round;
-            float x=r.Width-27,y0=14;
-            g.DrawLine(p,x,y0+7,x+8,y0-1); g.DrawLine(p,x+3,y0-1,x+8,y0-1); g.DrawLine(p,x+8,y0-1,x+8,y0+4);
+            int x = InfoExpand.X + 10, y = InfoExpand.Y + 9;
+            g.DrawLine(p, x, y + 13, x + 13, y);
+            g.DrawLines(p, new[] { new Point(x + 7, y), new Point(x + 13, y), new Point(x + 13, y + 6) });
+            g.DrawLines(p, new[] { new Point(x, y + 7), new Point(x, y + 13), new Point(x + 6, y + 13) });
         }
         // graffiti wave at bottom-right
         using (Pen p = new Pen(Color.FromArgb(110, 35, 205, 200), 3f))
@@ -257,6 +298,19 @@ partial class VapePet
             p.StartCap=p.EndCap=LineCap.Round;
             g.DrawArc(p,r.Width-92,r.Height-40,78,32,185,135);
         }
+    }
+
+    static readonly Rectangle MusicPrevious = new Rectangle(65, 106, 39, 34),
+        MusicTransport = new Rectangle(117, 101, 46, 43),
+        MusicNext = new Rectangle(176, 106, 39, 34);
+    static readonly Rectangle MusicProgress = new Rectangle(120, 76, 142, 18);
+
+    void MusicWidgetClick(Point point)
+    {
+        if (MusicPrevious.Contains(point)) MediaPrev();
+        else if (MusicTransport.Contains(point)) MediaToggle();
+        else if (MusicNext.Contains(point)) MediaNext();
+        else if (MusicProgress.Contains(point)) MediaSeek((point.X - MusicProgress.X) / (double)MusicProgress.Width);
     }
 
     void DrawMusicFloat(Graphics g, Rectangle r)
@@ -274,10 +328,10 @@ partial class VapePet
         }
 
         // vinyl behind artwork
-        using (SolidBrush vinyl = new SolidBrush(Color.FromArgb(232, 17, 19, 24))) g.FillEllipse(vinyl, 43, 34, 58, 58);
-        using (Pen ring = new Pen(Color.FromArgb(62, 255, 255, 255), 1f)) { g.DrawEllipse(ring, 50, 41, 44, 44); g.DrawEllipse(ring, 58, 49, 28, 28); }
-        using (SolidBrush lbl = new SolidBrush(Color.FromArgb(230, 255, 157, 52))) g.FillEllipse(lbl, 68, 59, 8, 8);
-        Rectangle art = new Rectangle(14, 31, 58, 58);
+        using (SolidBrush vinyl = new SolidBrush(Color.FromArgb(232, 17, 19, 24))) g.FillEllipse(vinyl, 45, 19, 66, 66);
+        using (Pen ring = new Pen(Color.FromArgb(62, 255, 255, 255), 1f)) { g.DrawEllipse(ring, 52, 26, 52, 52); g.DrawEllipse(ring, 60, 34, 36, 36); }
+        using (SolidBrush lbl = new SolidBrush(Color.FromArgb(230, 255, 157, 52))) g.FillEllipse(lbl, 74, 48, 8, 8);
+        Rectangle art = new Rectangle(15, 18, 66, 66);
         using (GraphicsPath p = RoundRect(art.X, art.Y, art.Width, art.Height, 10))
         {
             GraphicsState st = g.Save(); g.SetClip(p);
@@ -301,11 +355,14 @@ partial class VapePet
         {
             string t = string.IsNullOrWhiteSpace(mediaTitle) ? "Яндекс Музыка" : mediaTitle;
             string a = string.IsNullOrWhiteSpace(mediaArtist) ? "Нет активного трека" : mediaArtist;
-            g.DrawString(t, title, white, new RectangleF(112, 31, r.Width - 126, 22));
-            g.DrawString(a, artist, dim, new RectangleF(112, 55, r.Width - 126, 17));
+            using (StringFormat text = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                g.DrawString(t, title, white, new RectangleF(120, 27, r.Width - 155, 22), text);
+                g.DrawString(a, artist, dim, new RectangleF(120, 52, r.Width - 137, 17), text);
+            }
         }
 
-        RectangleF track = new RectangleF(112, 80, r.Width - 132, 2.5f);
+        RectangleF track = new RectangleF(MusicProgress.X, MusicProgress.Y + 8, MusicProgress.Width, 2.5f);
         using (Brush bg = new SolidBrush(Color.FromArgb(68, 82, 104))) g.FillRectangle(bg, track);
         if (mediaDuration.TotalMilliseconds > 1)
         {
@@ -313,10 +370,12 @@ partial class VapePet
             using (Brush ac = new SolidBrush(MenuAc)) g.FillRectangle(ac, track.X, track.Y, track.Width * k, track.Height);
         }
 
-        DrawMediaButton(g, new Rectangle(113, 103, 30, 30), "prev");
-        DrawMediaButton(g, new Rectangle(153, 98, 40, 40), mediaPlaying ? "pause" : "play");
-        DrawMediaButton(g, new Rectangle(203, 103, 30, 30), "next");
-        DrawMediaButton(g, new Rectangle(r.Width-42, 103, 28, 30), "repeat");
+        if (mediaSession != null || uiPreviewData)
+        {
+            DrawMediaButton(g, MusicPrevious, "prev");
+            DrawMediaButton(g, MusicTransport, mediaPlaying ? "pause" : "play");
+            DrawMediaButton(g, MusicNext, "next");
+        }
 
         // equalizer
         using(Pen eq=new Pen(mediaPlaying?MenuAc:Color.FromArgb(110,125,145),2.2f))
@@ -330,7 +389,7 @@ partial class VapePet
     {
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, r.Height / 2f))
         {
-            using (SolidBrush b = new SolidBrush(kind == "play" ? Color.FromArgb(247, 255, 142, 61) : Color.FromArgb(54, 67, 88))) g.FillPath(b, p);
+            using (SolidBrush b = new SolidBrush(kind == "play" || kind == "pause" ? Color.FromArgb(247, 255, 142, 61) : Color.FromArgb(54, 67, 88))) g.FillPath(b, p);
             using (Pen ep = new Pen(Color.FromArgb(70,255,255,255),1f)) g.DrawPath(ep,p);
         }
         Color ic = kind == "play" ? Color.White : Color.FromArgb(235,240,247);
@@ -356,11 +415,6 @@ partial class VapePet
                   new[]{new PointF(cx-5,cy-7),new PointF(cx+4,cy),new PointF(cx-5,cy+7)};
                 g.FillPolygon(br,tri);
             }
-            else if(kind=="repeat")
-            {
-                g.DrawArc(pen,cx-7,cy-6,14,10,205,240);
-                g.DrawLine(pen,cx+6,cy-2,cx+7,cy-7); g.DrawLine(pen,cx+6,cy-2,cx+2,cy-3);
-            }
         }
     }
 
@@ -370,11 +424,13 @@ partial class VapePet
         {
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
-            using (VapePet p = new VapePet(96f))
+            using (VapePet p = new VapePet(96f, preview: true))
             {
                 p.uiPreviewData = true;
                 p.wxOk = true; p.wxErr = null; p.wxCity = "Егорьевск"; p.wxTemp = -6; p.wxFeels = -10; p.wxWind = 3; p.wxCode = 3;
                 p.mediaSource = "YandexMusic"; p.mediaTitle = "Lo-Fi Vibes"; p.mediaArtist = "Яндекс Музыка";
+                using (Image cover = SettingsWin.LoadUiAsset("preview-cover"))
+                    if (cover != null) p.mediaArtwork = new Bitmap(cover);
                 p.mediaPlaying = true; p.mediaPosition = TimeSpan.FromSeconds(102); p.mediaDuration = TimeSpan.FromSeconds(250);
 
                 using (Bitmap bmp = new Bitmap(700, 470, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
@@ -394,6 +450,7 @@ partial class VapePet
                     string dir = Path.GetDirectoryName(path); if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
                 }
+                p.mediaArtwork?.Dispose();
             }
             return File.Exists(path) ? 0 : 3;
         }
@@ -408,31 +465,51 @@ partial class VapePet
     {
         readonly VapePet p; readonly string id; readonly Action<Graphics, Rectangle> draw; readonly Action hide; readonly Size baseSize;
         bool dragging, moved, resizing; Point downMouse, downWindow, downClient; Size downSize;
-        public Action<Point> MovedByUser;
-        public Action<Size> ResizedByUser;
+        public Action<Point, Size?> LayoutChanged;
 
         public FloatingWidget(VapePet owner, string widgetId, Size designSize, Size actualSize, Point pos, Action<Graphics, Rectangle> painter, Action hideAction)
         {
             p = owner; id = widgetId; draw = painter; hide = hideAction; baseSize = designSize;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-            StartPosition = FormStartPosition.Manual; Size = actualSize; MinimumSize = new Size((int)(designSize.Width * 0.70f), (int)(designSize.Height * 0.70f)); MaximumSize = new Size((int)(designSize.Width * 1.75f), (int)(designSize.Height * 1.75f)); Location = ClampToScreens(pos, actualSize);
+            StartPosition = FormStartPosition.Manual;
+            MinimumSize = new Size((int)(designSize.Width * 0.70f), (int)(designSize.Height * 0.70f));
+            MaximumSize = new Size((int)(designSize.Width * 1.75f), (int)(designSize.Height * 1.75f));
+            Size = ScaledSize(actualSize.Width / (float)baseSize.Width);
+            Location = ClampToScreens(pos, Size);
             Owner = owner;
             BackColor = Color.FromArgb(15, 20, 31);
-            Region = new Region(RoundRect(0, 0, Width, Height, 18));
+            UpdateShape();
         }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams
         {
             get { CreateParams cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } // native drop shadow
         }
-        void SetWidgetScale(float k)
+        Size ScaledSize(float scale)
         {
-            int w = Math.Max(MinimumSize.Width, Math.Min(MaximumSize.Width, (int)Math.Round(baseSize.Width * k)));
-            int h = Math.Max(MinimumSize.Height, Math.Min(MaximumSize.Height, (int)Math.Round(baseSize.Height * k)));
-            Size = new Size(w, h); Location = ClampToScreens(Location, Size);
-            if (ResizedByUser != null) ResizedByUser(Size);
-            if (MovedByUser != null) MovedByUser(Location);
+            scale = Math.Clamp(scale, 0.70f, 1.75f);
+            return new Size((int)Math.Round(baseSize.Width * scale), (int)Math.Round(baseSize.Height * scale));
         }
+
+        public void KeepOnScreen()
+        {
+            if (!dragging && !resizing) Location = ClampToScreens(Location, Size);
+        }
+
+        void UpdateShape()
+        {
+            using (GraphicsPath shape = RoundRect(0, 0, Width, Height, 15f * Width / baseSize.Width))
+                Region = new Region(shape);
+        }
+
+        void SetWidgetScale(float scale)
+        {
+            Size = ScaledSize(scale);
+            KeepOnScreen();
+            LayoutChanged?.Invoke(Location, Size);
+        }
+
+        Point LogicalPoint(Point point) => new Point(point.X * baseSize.Width / Width, point.Y * baseSize.Height / Height);
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
@@ -451,7 +528,7 @@ partial class VapePet
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
-            if (IsHandleCreated) Region = new Region(RoundRect(0, 0, Width, Height, 14));
+            if (baseSize.Width > 0) UpdateShape();
             Invalidate();
         }
         protected override void OnMouseDown(MouseEventArgs e)
@@ -468,25 +545,14 @@ partial class VapePet
                 m.Items.Add(sm);
                 m.Items.Add("Сбросить размер", null, delegate { SetWidgetScale(1.00f); });
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add("Скрыть виджет", null, delegate { hide(); Hide(); });
+                m.Items.Add("Скрыть виджет", null, delegate { hide(); p.SyncFloatingVisibility(); });
+                m.Closed += delegate { m.Dispose(); };
                 m.Show(Cursor.Position); return;
             }
             if (e.Button != MouseButtons.Left) return;
             if (e.X >= Width - 18 && e.Y >= Height - 18)
             {
                 resizing = true; moved = false; downMouse = Cursor.Position; downSize = Size; Capture = true; return;
-            }
-            if (id == "music" && e.Y > Height * 0.56f)
-            {
-                float lx = e.X * baseSize.Width / (float)Width;
-                if (lx >= 105 && lx < 148) { p.MediaPrev(); return; }
-                if (lx >= 148 && lx < 199) { p.MediaToggle(); return; }
-                if (lx >= 199 && lx < 240) { p.MediaNext(); return; }
-            }
-            if (id == "quick" && e.Y >= Height * 0.28f)
-            {
-                Point logical = new Point((int)(e.X * baseSize.Width / (float)Width), (int)(e.Y * baseSize.Height / (float)Height));
-                p.QuickActionClick(logical); return;
             }
             dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location; Capture = true;
         }
@@ -497,12 +563,8 @@ partial class VapePet
             {
                 Point cur0 = Cursor.Position;
                 int dx = cur0.X - downMouse.X, dy = cur0.Y - downMouse.Y;
-                float aspect = baseSize.Width / (float)baseSize.Height;
-                int nw = Math.Max(MinimumSize.Width, Math.Min(MaximumSize.Width, downSize.Width + dx));
-                int nh = (int)Math.Round(nw / aspect);
-                if (nh < MinimumSize.Height) { nh = MinimumSize.Height; nw = (int)Math.Round(nh * aspect); }
-                if (nh > MaximumSize.Height) { nh = MaximumSize.Height; nw = (int)Math.Round(nh * aspect); }
-                Size = new Size(nw, nh);
+                float sx = dx / (float)baseSize.Width, sy = dy / (float)baseSize.Height;
+                Size = ScaledSize(downSize.Width / (float)baseSize.Width + (Math.Abs(sx) >= Math.Abs(sy) ? sx : sy));
                 Cursor = Cursors.SizeNWSE; return;
             }
             bool overGrip = e.X >= Width - 18 && e.Y >= Height - 18;
@@ -511,43 +573,51 @@ partial class VapePet
             if (Math.Abs(cur.X - downMouse.X) > 3 || Math.Abs(cur.Y - downMouse.Y) > 3) moved = true;
             if (moved) Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);
         }
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!Capture && (resizing || dragging)) FinishGesture(false, Point.Empty);
+        }
+
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Left && (resizing || dragging)) FinishGesture(true, e.Location);
             base.OnMouseUp(e);
-            if (resizing)
+        }
+
+        void FinishGesture(bool allowClick, Point release)
+        {
+            bool resized = resizing;
+            resizing = dragging = false;
+            Capture = false;
+            Cursor = Cursors.Default;
+            if (resized || moved)
             {
-                resizing = false; Capture = false; Cursor = Cursors.Default;
-                Location = ClampToScreens(Location, Size);
-                if (ResizedByUser != null) ResizedByUser(Size);
-                if (MovedByUser != null) MovedByUser(Location);
+                KeepOnScreen();
+                LayoutChanged?.Invoke(Location, resized ? Size : null);
                 return;
             }
-            if (!dragging) return;
-            dragging = false; Capture = false;
-            if (!moved)
+            if (!allowClick || !ClientRectangle.Contains(release)) return;
+
+            Point logical = LogicalPoint(downClient);
+            if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
+            else if (id == "quick") p.QuickActionClick(logical);
+            else if (id == "music") p.MusicWidgetClick(logical);
+            else if (id == "info")
             {
-                if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
-                else if (id == "info")
-                {
-                    int ly = (int)(downClient.Y * baseSize.Height / (float)Height);
-                    if (ly < 40) p.BigOpen();
-                    else
-                    {
-                        int idx = (ly - 42) / 30;
-                        List<PRow> rows = p.PanelRows();
-                        if (idx >= 0 && idx < rows.Count && rows[idx].Click != null) try { rows[idx].Click(); } catch { }
-                    }
-                }
+                if (InfoExpand.Contains(logical)) { p.BigOpen(); return; }
+                List<PRow> rows = p.PanelRows();
+                for (int i = 0; i < Math.Min(5, rows.Count); i++)
+                    if (InfoRowBounds(i).Contains(logical)) { rows[i].Click?.Invoke(); return; }
             }
-            Location = ClampToScreens(Location, Size);
-            if (moved && MovedByUser != null) MovedByUser(Location);
         }
-        static Point ClampToScreens(Point p, Size s)
+
+        static Point ClampToScreens(Point point, Size size)
         {
-            Rectangle all = SystemInformation.VirtualScreen;
-            int x = Math.Max(all.Left - s.Width + 80, Math.Min(all.Right - 80, p.X));
-            int y = Math.Max(all.Top, Math.Min(all.Bottom - 50, p.Y));
-            return new Point(x, y);
+            Rectangle area = Screen.FromRectangle(new Rectangle(point, size)).WorkingArea;
+            return new Point(
+                Math.Clamp(point.X, area.Left, Math.Max(area.Left, area.Right - size.Width)),
+                Math.Clamp(point.Y, area.Top, Math.Max(area.Top, area.Bottom - size.Height)));
         }
     }
 }

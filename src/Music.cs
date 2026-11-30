@@ -47,15 +47,21 @@ partial class VapePet
             {
                 mediaSession = null; mediaTitle = mediaArtist = mediaSource = "";
                 mediaPlaying = false; mediaPosition = mediaDuration = TimeSpan.Zero;
+                mediaArtwork?.Dispose(); mediaArtwork = null;
                 BigRender(); return;
             }
             mediaSession = s;
             mediaSource = s.SourceAppUserModelId ?? "";
             var p = await s.TryGetMediaPropertiesAsync();
+            string title = p?.Title ?? "";
+            string artist = p?.Artist ?? "";
+            if (title != mediaTitle || artist != mediaArtist || p?.Thumbnail == null)
+            {
+                mediaArtwork?.Dispose(); mediaArtwork = null;
+            }
+            mediaTitle = title; mediaArtist = artist;
             if (p != null)
             {
-                mediaTitle = p.Title ?? "";
-                mediaArtist = p.Artist ?? "";
                 try
                 {
                     if (p.Thumbnail != null)
@@ -86,7 +92,7 @@ partial class VapePet
             var tl = s.GetTimelineProperties();
             if (tl != null)
             {
-                mediaPosition = tl.Position;
+                mediaPosition = tl.Position - tl.StartTime;
                 mediaDuration = tl.EndTime > tl.StartTime ? tl.EndTime - tl.StartTime : TimeSpan.Zero;
             }
             BigRender();
@@ -120,6 +126,20 @@ partial class VapePet
     {
         try { if (mediaSession != null) await mediaSession.TrySkipPreviousAsync(); }
         catch (Exception ex) { GuardLog("медиа: предыдущий", ex); }
+        MediaRefresh();
+    }
+
+    async void MediaSeek(double fraction)
+    {
+        var session = mediaSession;
+        if (session == null || mediaDuration <= TimeSpan.Zero) return;
+        try
+        {
+            var timeline = session.GetTimelineProperties();
+            if (timeline != null && session.GetPlaybackInfo()?.Controls.IsPlaybackPositionEnabled == true)
+                await session.TryChangePlaybackPositionAsync(timeline.StartTime.Ticks + (long)(mediaDuration.Ticks * fraction));
+        }
+        catch (Exception ex) { GuardLog("медиа: перемотка", ex); }
         MediaRefresh();
     }
 

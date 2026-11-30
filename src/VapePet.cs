@@ -146,10 +146,10 @@ public partial class VapePet : Form
 
     static string SettingsPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet.txt"); } }
 
-    public VapePet(float dpiValue)
+    public VapePet(float dpiValue, bool preview = false)
     {
         dpi = dpiValue;
-        LoadSettings();
+        if (!preview) LoadSettings();
         if (!linksSaved) DefaultLinks();
 
         FormBorderStyle = FormBorderStyle.None;
@@ -384,6 +384,7 @@ public partial class VapePet : Form
             catch (Exception ex) { RenderFailed(ex); }
             if (prof) ProfTick();
         };
+        if (preview) return;
         Microsoft.Win32.SystemEvents.SessionSwitch += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.PowerModeChanged += delegate { needReset = 3; };

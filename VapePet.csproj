@@ -26,6 +26,7 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="assets/ui/*.png" LogicalName="VapePet.UI.%(Filename)%(Extension)" />
     <Compile Remove="bin/**;obj/**;dist/**" />
   </ItemGroup>
   <ItemGroup>
