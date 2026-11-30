@@ -29,6 +29,7 @@ partial class VapePet
     }
 
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     class SettingsWin : Form
     {
@@ -56,14 +57,14 @@ partial class VapePet
             p = owner;
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
             Text = "Настройки VapePet";
-            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = true; ShowInTaskbar = true;
+            FormBorderStyle = FormBorderStyle.None; MaximizeBox = false; MinimizeBox = true; ShowInTaskbar = true;
             StartPosition = FormStartPosition.CenterScreen; TopMost = true; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None;
             BackColor = Bg; KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             fText = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI Semibold", S(11), FontStyle.Bold, GraphicsUnit.Pixel); fTitle = new Font("Segoe UI Semibold", S(22), FontStyle.Bold, GraphicsUnit.Pixel);
             fSmall = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel); fTab = new Font("Segoe UI Semibold", S(13), FontStyle.Regular, GraphicsUnit.Pixel);
             bannerArt = LoadUiAsset("banner"); mascotArt = LoadUiAsset("mascot");
-            ClientSize = new Size(S(920), S(670));
+            ClientSize = new Size(S(940), S(730));
             refreshT.Interval = 800; refreshT.Tick += delegate { Rebuild(); };
             KeyDown += delegate (object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
             Rebuild();
@@ -101,10 +102,14 @@ partial class VapePet
 
         int S(float v) { return (int)Math.Round(v * s); }
 
+        protected override CreateParams CreateParams
+        {
+            get { CreateParams cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; }
+        }
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            int dark = 1; try { DwmSetWindowAttribute(Handle, 20, ref dark, 4); } catch { }   // тёмный заголовок окна
+            Region = new Region(RoundRect(0, 0, ClientSize.Width, ClientSize.Height, S(15)));
         }
         protected override void OnShown(EventArgs e) { base.OnShown(e); refreshT.Start(); }
         protected override void OnFormClosed(FormClosedEventArgs e) { refreshT.Stop(); base.OnFormClosed(e); }
@@ -226,6 +231,9 @@ partial class VapePet
 
         // ---------- раскладка ----------
         int SideW { get { return S(220); } }
+        int TitleH { get { return S(50); } }
+        Rectangle CloseR { get { return new Rectangle(ClientSize.Width - S(48), 0, S(48), TitleH); } }
+        Rectangle MinR { get { return new Rectangle(ClientSize.Width - S(96), 0, S(48), TitleH); } }
         bool HomeTab { get { return cur < tabs.Count && tabs[cur].Name == "Общие"; } }
 
         SRow RowStarts(string text)
@@ -239,7 +247,7 @@ partial class VapePet
         {
             foreach (SRow r in tabs[cur].Rows) { r.R = Rectangle.Empty; r.ChoiceR.Clear(); }
 
-            int y1 = S(142), pad = S(18);
+            int y1 = TitleH + S(142), pad = S(18);
             SRow size = RowStarts("Размер"), mon = RowStarts("Монитор"), corner = RowStarts("Угол"), fright = RowStarts("Пуглив");
             SRow panel = RowStarts("Сеть и курсы"), weather = RowStarts("Погода"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), floats = RowStarts("Свободные");
 
@@ -295,12 +303,12 @@ partial class VapePet
 
         void Layout2()
         {
-            int y = S(78);
+            int y = TitleH + S(28);
             for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(10), y, SideW - S(20), S(42)); y += S(46); }
             if (cur >= tabs.Count) return;
             int x0 = SideW + S(24), w = ClientSize.Width - x0 - S(24);
             if (HomeTab) { LayoutHome(x0, w); return; }
-            y = S(100);
+            y = TitleH + S(100);
             foreach (SRow r in tabs[cur].Rows)
             {
                 int h;
@@ -351,7 +359,17 @@ partial class VapePet
                     if (rows[i].Kind == 2) for (int k = 0; k < rows[i].ChoiceR.Count; k++) if (rows[i].ChoiceR[k].Contains(c)) { hr = i; hc = k; }
                 }
             }
-            if (ht != hoverTab || hr != hoverRow || hc != hoverChoice) { hoverTab = ht; hoverRow = hr; hoverChoice = hc; Cursor = (ht >= 0 || hr >= 0) ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            if (ht != hoverTab || hr != hoverRow || hc != hoverChoice) { hoverTab = ht; hoverRow = hr; hoverChoice = hc; Cursor = (ht >= 0 || hr >= 0 || CloseR.Contains(e.Location) || MinR.Contains(e.Location)) ? Cursors.Hand : Cursors.Default; Invalidate(); } else if (e.Y < TitleH) Invalidate(new Rectangle(0,0,ClientSize.Width,TitleH));
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && e.Y < TitleH && !CloseR.Contains(e.Location) && !MinR.Contains(e.Location))
+            {
+                ReleaseCapture();
+                SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
+            }
         }
 
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hoverTab = hoverRow = hoverChoice = -1; Invalidate(); }
@@ -368,6 +386,12 @@ partial class VapePet
         {
             base.OnMouseUp(e);
             if (e.Button != MouseButtons.Left) return;
+            if (CloseR.Contains(e.Location)) { Close(); return; }
+            if (MinR.Contains(e.Location)) { WindowState = FormWindowState.Minimized; return; }
+            if (e.Y < TitleH)
+            {
+                ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); return;
+            }
             if (hoverTab >= 0) { cur = hoverTab; scroll = 0; Layout2(); Invalidate(); return; }
             if (cur >= tabs.Count || hoverRow < 0 || hoverRow >= tabs[cur].Rows.Count) return;
             SRow r = tabs[cur].Rows[hoverRow];
@@ -387,16 +411,11 @@ partial class VapePet
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(Bg);
+            DrawTitleBar(g);
             // боковая панель
-            using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, SideW, ClientSize.Height), Color.FromArgb(22, 30, 45), Side, 90f)) g.FillRectangle(b, 0, 0, SideW, ClientSize.Height);
-            using (Pen pen = new Pen(Color.FromArgb(90, 35, 205, 200))) g.DrawLine(pen, SideW, 0, SideW, ClientSize.Height);
-            // compact brand block
-            Paw(g, S(27), S(34), S(8), MenuAc);
-            TextRenderer.DrawText(g, "VapePet", fTitle, new Point(S(45), S(21)), TextC, TextFormatFlags.NoPrefix);
-            using (GraphicsPath brand = RoundRect(S(16), S(61), S(58), S(3), S(1.5f)))
-            using (SolidBrush bb = new SolidBrush(Color.FromArgb(220, 35, 205, 200))) g.FillPath(bb, brand);
-            using (GraphicsPath brand2 = RoundRect(S(78), S(61), S(34), S(3), S(1.5f)))
-            using (SolidBrush bb2 = new SolidBrush(Color.FromArgb(220, 255, 157, 52))) g.FillPath(bb2, brand2);
+            using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, TitleH, SideW, ClientSize.Height - TitleH), Color.FromArgb(22, 30, 45), Side, 90f)) g.FillRectangle(b, 0, TitleH, SideW, ClientSize.Height - TitleH);
+            using (Pen pen = new Pen(Color.FromArgb(90, 35, 205, 200))) g.DrawLine(pen, SideW, TitleH, SideW, ClientSize.Height);
+
             for (int i = 0; i < tabs.Count; i++)
             {
                 STab t = tabs[i]; bool on = i == cur, hot = i == hoverTab;
@@ -432,9 +451,9 @@ partial class VapePet
 
             // compact urban header, integrated with the page
             int x0 = SideW + S(28);
-            g.SetClip(new Rectangle(SideW + 1, 0, ClientSize.Width - SideW - 1, ClientSize.Height));
+            g.SetClip(new Rectangle(SideW + 1, TitleH, ClientSize.Width - SideW - 1, ClientSize.Height - TitleH));
             g.TranslateTransform(0, -scroll);
-            DrawMural(g, x0 - S(4), S(14), ClientSize.Width - x0 - S(16), HomeTab ? S(116) : S(70), tabs[cur].Name);
+            DrawMural(g, x0 - S(4), TitleH + S(14), ClientSize.Width - x0 - S(16), HomeTab ? S(116) : S(70), tabs[cur].Name);
             if (HomeTab) DrawHome(g, x0, ClientSize.Width - x0 - S(24));
             else
             {
@@ -442,6 +461,26 @@ partial class VapePet
                 for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hoverRow);
             }
             g.ResetTransform(); g.ResetClip();
+        }
+
+        void DrawTitleBar(Graphics g)
+        {
+            Rectangle r = new Rectangle(0, 0, ClientSize.Width, TitleH);
+            using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(29, 39, 57), Color.FromArgb(18, 24, 36), 0f)) g.FillRectangle(b, r);
+            using (Pen edge = new Pen(Color.FromArgb(60, 76, 98), 1f)) g.DrawLine(edge, 0, TitleH - 1, ClientSize.Width, TitleH - 1);
+            Paw(g, S(28), S(30), S(7), MenuAc);
+            using (Font brand = new Font("Segoe UI Semibold", S(20), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font sub = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush wb = new SolidBrush(Color.FromArgb(246, 248, 251)))
+            using (SolidBrush db = new SolidBrush(Color.FromArgb(185, 198, 216)))
+            {
+                g.DrawString("VapePet", brand, wb, S(45), S(15));
+                g.DrawString("Настройки", sub, db, S(145), S(18));
+            }
+            bool hc = CloseR.Contains(PointToClient(Cursor.Position)), hm = MinR.Contains(PointToClient(Cursor.Position));
+            if (hm) using (SolidBrush h = new SolidBrush(Color.FromArgb(38, 255, 255, 255))) g.FillRectangle(h, MinR);
+            if (hc) using (SolidBrush h = new SolidBrush(Color.FromArgb(58, 220, 75, 75))) g.FillRectangle(h, CloseR);
+            using (Pen p = new Pen(Color.FromArgb(225, 235, 240, 248), S(1.4f))) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, MinR.X + S(18), S(27), MinR.Right - S(18), S(27)); g.DrawLine(p, CloseR.X + S(18), S(19), CloseR.Right - S(18), S(31)); g.DrawLine(p, CloseR.Right - S(18), S(19), CloseR.X + S(18), S(31)); }
         }
 
         void DrawSectionCard(Graphics g, Rectangle r, string icon, string title, Color accent)
@@ -463,7 +502,7 @@ partial class VapePet
 
         void DrawHome(Graphics g, int x0, int w)
         {
-            int y1 = S(142);
+            int y1 = TitleH + S(142);
             Rectangle view = new Rectangle(x0, y1, w, S(128));
             Rectangle behavior = new Rectangle(x0, y1 + S(138), w, S(116));
             Rectangle widgets = new Rectangle(x0, y1 + S(264), w, S(104));
