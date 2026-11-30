@@ -40,8 +40,8 @@ partial class VapePet
         }
         class STab { public string Name; public Image Icon; public List<SRow> Rows = new List<SRow>(); public Rectangle R; }
 
-        static readonly Color Bg = Color.FromArgb(27, 30, 42), Side = Color.FromArgb(22, 25, 35), Card = Color.FromArgb(36, 40, 55);
-        static readonly Color TextC = Color.FromArgb(234, 237, 244), DimC = Color.FromArgb(140, 147, 168), Line = Color.FromArgb(52, 57, 76);
+        static readonly Color Bg = Color.FromArgb(15, 20, 31), Side = Color.FromArgb(18, 24, 36), Card = Color.FromArgb(27, 35, 51);
+        static readonly Color TextC = Color.FromArgb(241, 245, 250), DimC = Color.FromArgb(151, 165, 186), Line = Color.FromArgb(57, 74, 98);
 
         readonly VapePet p;
         readonly float s;
@@ -61,7 +61,7 @@ partial class VapePet
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             fText = new Font("Segoe UI", 10.5f); fHead = new Font("Segoe UI", 8f, FontStyle.Bold); fTitle = new Font("Segoe UI Semibold", 15f);
             fSmall = new Font("Segoe UI", 9f); fTab = new Font("Segoe UI", 10.5f);
-            ClientSize = new Size(S(760), S(540));
+            ClientSize = new Size(S(820), S(570));
             refreshT.Interval = 800; refreshT.Tick += delegate { Rebuild(); };
             KeyDown += delegate (object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
             Rebuild();
@@ -277,8 +277,8 @@ partial class VapePet
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Bg);
             // боковая панель
-            using (SolidBrush b = new SolidBrush(Side)) g.FillRectangle(b, 0, 0, SideW, ClientSize.Height);
-            using (Pen pen = new Pen(Line)) g.DrawLine(pen, SideW, 0, SideW, ClientSize.Height);
+            using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, SideW, ClientSize.Height), Color.FromArgb(22, 30, 45), Side, 90f)) g.FillRectangle(b, 0, 0, SideW, ClientSize.Height);
+            using (Pen pen = new Pen(Color.FromArgb(90, 35, 205, 200))) g.DrawLine(pen, SideW, 0, SideW, ClientSize.Height);
             Paw(g, S(30), S(34), S(9), MenuAc);
             TextRenderer.DrawText(g, "VapePet", fTitle, new Point(S(46), S(18)), TextC, TextFormatFlags.NoPrefix);
             for (int i = 0; i < tabs.Count; i++)
@@ -286,7 +286,7 @@ partial class VapePet
                 STab t = tabs[i]; bool on = i == cur, hot = i == hoverTab;
                 if (on || hot)
                     using (GraphicsPath gp = RoundRect(t.R.X, t.R.Y, t.R.Width, t.R.Height, S(8)))
-                    using (SolidBrush b = new SolidBrush(on ? Color.FromArgb(70, 54, 40) : Color.FromArgb(34, 38, 52))) g.FillPath(b, gp);
+                    using (LinearGradientBrush b = new LinearGradientBrush(t.R, on ? Color.FromArgb(92, 58, 32) : Color.FromArgb(34, 43, 60), on ? Color.FromArgb(62, 43, 34) : Color.FromArgb(28, 35, 50), 0f)) g.FillPath(b, gp);
                 if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(10), S(3), t.R.Height - S(20), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
                 TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(16), t.R.Y, t.R.Width - S(20), t.R.Height), on ? Color.FromArgb(255, 216, 176) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
@@ -318,8 +318,8 @@ partial class VapePet
             }
             using (GraphicsPath gp = RoundRect(R.X, R.Y, R.Width, R.Height, S(10)))
             {
-                using (SolidBrush b = new SolidBrush(hot && r.Kind != 2 ? Color.FromArgb(44, 48, 66) : Card)) g.FillPath(b, gp);
-                using (Pen pen = new Pen(Color.FromArgb(46, 51, 70))) g.DrawPath(pen, gp);
+                using (LinearGradientBrush b = new LinearGradientBrush(R, hot && r.Kind != 2 ? Color.FromArgb(39, 50, 70) : Card, Color.FromArgb(22, 29, 43), 90f)) g.FillPath(b, gp);
+                using (Pen pen = new Pen(hot ? Color.FromArgb(110, 35, 205, 200) : Color.FromArgb(57, 74, 98))) g.DrawPath(pen, gp);
             }
             int ix = R.X + S(16);
             if (r.Item != null && r.Item.Image != null && r.Kind != 1)
@@ -336,7 +336,7 @@ partial class VapePet
                     Rectangle c = r.ChoiceR[k]; bool on = r.Choices[k].Checked, h = hot && k == hoverChoice;
                     using (GraphicsPath gp = RoundRect(c.X, c.Y, c.Width, c.Height, c.Height / 2f))
                     {
-                        using (SolidBrush b = new SolidBrush(on ? MenuAc : h ? Color.FromArgb(62, 68, 90) : Color.FromArgb(48, 53, 70))) g.FillPath(b, gp);
+                        using (SolidBrush b = new SolidBrush(on ? MenuAc : h ? Color.FromArgb(48, 65, 88) : Color.FromArgb(36, 47, 67))) g.FillPath(b, gp);
                     }
                     TextRenderer.DrawText(g, Clean(r.Choices[k].Text), fText, c, on ? Color.FromArgb(40, 24, 10) : TextC, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsTranslateTransform | TextFormatFlags.PreserveGraphicsClipping);
                 }
@@ -349,7 +349,7 @@ partial class VapePet
                 bool on = r.Item.Checked;
                 Rectangle sw = new Rectangle(R.Right - S(62), R.Y + (R.Height - S(26)) / 2, S(46), S(26));
                 using (GraphicsPath gp = RoundRect(sw.X, sw.Y, sw.Width, sw.Height, sw.Height / 2f))
-                using (SolidBrush b = new SolidBrush(on ? MenuAc : Color.FromArgb(70, 76, 98))) g.FillPath(b, gp);
+                using (SolidBrush b = new SolidBrush(on ? MenuAc : Color.FromArgb(55, 69, 92))) g.FillPath(b, gp);
                 int d = S(20), kx = on ? sw.Right - d - S(3) : sw.X + S(3);
                 using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, kx, sw.Y + S(3), d, d);
             }
