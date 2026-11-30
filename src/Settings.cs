@@ -190,7 +190,7 @@ partial class VapePet
             for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(10), y, SideW - S(20), S(40)); y += S(44); }
             if (cur >= tabs.Count) return;
             int x0 = SideW + S(28), w = ClientSize.Width - x0 - S(28);
-            y = S(76);
+            y = S(136);
             foreach (SRow r in tabs[cur].Rows)
             {
                 int h;
@@ -300,11 +300,12 @@ partial class VapePet
             TextRenderer.DrawText(g, "версия " + AppVersion, fSmall, new Rectangle(S(20), ClientSize.Height - S(34), SideW - S(30), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
             if (cur >= tabs.Count) return;
 
-            // заголовок вкладки
+            // graffiti mural header
             int x0 = SideW + S(28);
             g.SetClip(new Rectangle(SideW + 1, 0, ClientSize.Width - SideW - 1, ClientSize.Height));
             g.TranslateTransform(0, -scroll);
-            TextRenderer.DrawText(g, tabs[cur].Name, fTitle, new Point(x0 - S(2), S(20)), TextC, TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsTranslateTransform | TextFormatFlags.PreserveGraphicsClipping);
+            DrawMural(g, x0 - S(8), S(14), ClientSize.Width - x0 - S(10), S(102), tabs[cur].Name);
+            TextRenderer.DrawText(g, tabs[cur].Name, fTitle, new Point(x0 - S(2), S(116)), TextC, TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsTranslateTransform | TextFormatFlags.PreserveGraphicsClipping);
             List<SRow> rows = tabs[cur].Rows;
             for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hoverRow);
             g.ResetTransform(); g.ResetClip();
@@ -367,6 +368,30 @@ partial class VapePet
             }
         }
 
+        static void DrawMural(Graphics g, int x, int y, int w, int h, string section)
+        {
+            Rectangle R = new Rectangle(x, y, w, h);
+            using (GraphicsPath p = RoundRect(R.X, R.Y, R.Width, R.Height, 16))
+            using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(37, 50, 68), Color.FromArgb(17, 23, 35), 0f))
+            {
+                g.FillPath(b, p);
+                using (Pen edge = new Pen(Color.FromArgb(95, 35, 205, 200), 1.2f)) g.DrawPath(edge, p);
+            }
+            using (Pen teal = new Pen(Color.FromArgb(180, 35, 205, 200), 5f)) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, x + 18, y + 70, x + 170, y + 27); g.DrawLine(teal, x + 45, y + 88, x + 215, y + 52); }
+            using (Pen orange = new Pen(Color.FromArgb(180, 255, 157, 52), 4f)) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, x + 205, y + 15, 130, 70, 185, 130); }
+            using (Font graffiti = new Font("Arial Black", 30f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font small = new Font("Segoe UI Semibold", 11f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (SolidBrush wb = new SolidBrush(Color.FromArgb(245, 244, 238)))
+            using (SolidBrush ob = new SolidBrush(MenuAc))
+            {
+                g.DrawString("VapePet", graffiti, wb, x + 24, y + 14);
+                g.DrawString("// " + section.ToUpperInvariant(), small, ob, x + 28, y + 58);
+            }
+            // simple crown and spray dots
+            using (Pen c = new Pen(MenuAc, 3f)) { c.LineJoin = LineJoin.Round; g.DrawLines(c, new PointF[] { new PointF(x + 132, y + 16), new PointF(x + 142, y + 4), new PointF(x + 151, y + 18), new PointF(x + 162, y + 5), new PointF(x + 171, y + 19) }); }
+            using (SolidBrush d = new SolidBrush(Color.FromArgb(100, MenuAc))) { g.FillEllipse(d, x + w - 54, y + 18, 8, 8); g.FillEllipse(d, x + w - 38, y + 34, 5, 5); g.FillEllipse(d, x + w - 72, y + 45, 4, 4); }
+        }
+
         static void DrawSidebarCat(Graphics g, float cx, float cy)
         {
             using (Pen ink = new Pen(Color.FromArgb(35, 27, 30), 3))
@@ -376,8 +401,13 @@ partial class VapePet
                 PointF[] l = { new PointF(cx - 34, cy - 2), new PointF(cx - 20, cy - 30), new PointF(cx - 8, cy - 8) };
                 PointF[] r = { new PointF(cx + 34, cy - 2), new PointF(cx + 20, cy - 30), new PointF(cx + 8, cy - 8) };
                 g.FillPolygon(fur, l); g.DrawPolygon(ink, l); g.FillPolygon(fur, r); g.DrawPolygon(ink, r);
+                // teal hood behind the head
+                using (SolidBrush hood = new SolidBrush(Color.FromArgb(28, 172, 170))) g.FillEllipse(hood, cx - 42, cy - 28, 84, 68);
                 g.FillEllipse(fur, cx - 35, cy - 20, 70, 52); g.DrawEllipse(ink, cx - 35, cy - 20, 70, 52);
                 g.FillEllipse(cream, cx - 22, cy - 1, 44, 24);
+                using (GraphicsPath body = RoundRect(cx - 42, cy + 18, 84, 38, 16))
+                using (SolidBrush hoodie = new SolidBrush(Color.FromArgb(34, 42, 58))) g.FillPath(hoodie, body);
+                using (Pen cord = new Pen(Color.FromArgb(35, 205, 200), 2.2f)) { g.DrawLine(cord, cx - 7, cy + 26, cx - 8, cy + 42); g.DrawLine(cord, cx + 7, cy + 26, cx + 8, cy + 42); }
                 using (Pen eye = new Pen(Color.FromArgb(38, 29, 31), 2.2f)) { g.DrawArc(eye, cx - 18, cy - 3, 13, 8, 195, 150); g.DrawArc(eye, cx + 5, cy - 3, 13, 8, 195, 150); }
                 using (SolidBrush nose = new SolidBrush(Color.FromArgb(70, 42, 40))) g.FillEllipse(nose, cx - 3, cy + 6, 6, 4);
                 using (GraphicsPath paw = RoundRect(cx - 48, cy + 21, 96, 24, 12))
