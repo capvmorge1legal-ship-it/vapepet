@@ -26,5 +26,14 @@ static class VapePetProgram
     }
 
     [STAThread]
-    static void Main() { VapePet.Start(); }
+    static void Main(string[] args)
+    {
+        if (args != null && args.Length > 0 && string.Equals(args[0], "--ui-preview", StringComparison.OrdinalIgnoreCase))
+        {
+            string path = args.Length > 1 ? args[1] : Path.Combine(Environment.CurrentDirectory, "ui-preview.png");
+            Environment.ExitCode = VapePet.RenderSettingsPreview(path);
+            return;
+        }
+        VapePet.Start();
+    }
 }
