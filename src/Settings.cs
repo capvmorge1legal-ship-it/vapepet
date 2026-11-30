@@ -385,6 +385,24 @@ partial class VapePet
                 using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(31, 41, 58), Color.FromArgb(22, 28, 41), 0f)) g.FillPath(b, p);
                 using (Pen edge = new Pen(Color.FromArgb(62, 78, 101), 1f)) g.DrawPath(edge, p);
             }
+            // subtle brick / spray texture from the chosen street reference
+            using (Pen brick = new Pen(Color.FromArgb(32, 112, 132, 154), 1f))
+            {
+                int bx = x + Math.Max(220, w / 2);
+                for (int yy = y + 10, row = 0; yy < y + h; yy += 14, row++)
+                {
+                    g.DrawLine(brick, bx, yy, x + w - 10, yy);
+                    int off = (row % 2) * 19;
+                    for (int xx = bx + off; xx < x + w - 10; xx += 38) g.DrawLine(brick, xx, yy, xx, Math.Min(y + h - 3, yy + 14));
+                }
+            }
+            using (SolidBrush spray = new SolidBrush(Color.FromArgb(70, 35, 205, 200)))
+            {
+                g.FillEllipse(spray, x + w - 150, y + 16, 5, 5); g.FillEllipse(spray, x + w - 132, y + 31, 3, 3);
+                g.FillEllipse(spray, x + w - 119, y + 10, 3, 3);
+            }
+            DrawHeaderCat(g, x + w - 53, y + 43);
+
             using (GraphicsPath ac = RoundRect(x + 16, y + 11, 48, 4, 2))
             using (SolidBrush ab = new SolidBrush(MenuAc)) g.FillPath(ab, ac);
             using (Pen teal = new Pen(Color.FromArgb(145, 35, 205, 200), 2.4f)) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, x + w - 112, y + 18, x + w - 35, y + 10); }
@@ -396,6 +414,32 @@ partial class VapePet
             {
                 g.DrawString(section, title, wb, x + 16, y + 23);
                 g.DrawString("VapePet  /  настройки", meta, db, x + 17, y + 50);
+            }
+        }
+
+        static void DrawHeaderCat(Graphics g, float cx, float cy)
+        {
+            using (Pen ink = new Pen(Color.FromArgb(38, 30, 33), 1.8f))
+            using (SolidBrush hood = new SolidBrush(Color.FromArgb(29, 166, 165)))
+            using (SolidBrush fur = new SolidBrush(Color.FromArgb(213, 139, 76)))
+            using (SolidBrush cream = new SolidBrush(Color.FromArgb(242, 220, 193)))
+            {
+                // hoodie / shoulders
+                using (GraphicsPath body = RoundRect(cx - 27, cy + 9, 54, 26, 12)) { g.FillPath(hood, body); g.DrawPath(ink, body); }
+                // ears
+                PointF[] le = { new PointF(cx - 20, cy - 4), new PointF(cx - 13, cy - 20), new PointF(cx - 5, cy - 5) };
+                PointF[] re = { new PointF(cx + 20, cy - 4), new PointF(cx + 13, cy - 20), new PointF(cx + 5, cy - 5) };
+                g.FillPolygon(fur, le); g.DrawPolygon(ink, le); g.FillPolygon(fur, re); g.DrawPolygon(ink, re);
+                g.FillEllipse(fur, cx - 22, cy - 10, 44, 34); g.DrawEllipse(ink, cx - 22, cy - 10, 44, 34);
+                g.FillEllipse(cream, cx - 14, cy + 3, 28, 15);
+                using (SolidBrush amber = new SolidBrush(Color.FromArgb(232, 174, 70)))
+                using (SolidBrush pupil = new SolidBrush(Color.FromArgb(30, 26, 28)))
+                {
+                    g.FillEllipse(amber, cx - 12, cy - 1, 7, 6); g.FillEllipse(amber, cx + 5, cy - 1, 7, 6);
+                    g.FillEllipse(pupil, cx - 9.5f, cy, 2.4f, 4); g.FillEllipse(pupil, cx + 7.5f, cy, 2.4f, 4);
+                }
+                using (SolidBrush nose = new SolidBrush(Color.FromArgb(82, 48, 48))) g.FillEllipse(nose, cx - 2.5f, cy + 8, 5, 3.5f);
+                using (Pen cord = new Pen(Color.FromArgb(255, 157, 52), 1.5f)) { g.DrawLine(cord, cx - 6, cy + 17, cx - 6, cy + 29); g.DrawLine(cord, cx + 6, cy + 17, cx + 6, cy + 29); }
             }
         }
 
