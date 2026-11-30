@@ -148,6 +148,7 @@ public partial class VapePet : Form
 
     public VapePet(float dpiValue, bool preview = false)
     {
+        uiPreviewData = preview;
         dpi = dpiValue;
         if (!preview) LoadSettings();
         if (!linksSaved) DefaultLinks();

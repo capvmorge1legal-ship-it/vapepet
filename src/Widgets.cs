@@ -466,6 +466,26 @@ partial class VapePet
     {
         readonly VapePet p; readonly string id; readonly Action<Graphics, Rectangle> draw; readonly Action hide; readonly Size baseSize;
         bool dragging, moved, resizing; Point downMouse, downWindow, downClient; Size downSize;
+        [Flags] enum Edge { None = 0, Left = 1, Right = 2, Top = 4, Bottom = 8 }
+        Edge resizeEdge;
+
+        Edge EdgeAt(Point point)
+        {
+            if (CloseBounds.Contains(LogicalPoint(point))) return Edge.None;
+            int margin = Math.Max(8, DeviceDpi / 10);
+            Edge horizontal = point.X < margin ? Edge.Left : point.X >= Width - margin ? Edge.Right : Edge.None;
+            Edge vertical = point.Y < margin ? Edge.Top : point.Y >= Height - margin ? Edge.Bottom : Edge.None;
+            return horizontal | vertical;
+        }
+
+        static Cursor EdgeCursor(Edge edge) => edge switch
+        {
+            Edge.Left or Edge.Right => Cursors.SizeWE,
+            Edge.Top or Edge.Bottom => Cursors.SizeNS,
+            (Edge.Left | Edge.Top) or (Edge.Right | Edge.Bottom) => Cursors.SizeNWSE,
+            (Edge.Left | Edge.Bottom) or (Edge.Right | Edge.Top) => Cursors.SizeNESW,
+            _ => Cursors.Default
+        };
         public Action<Point, Size?> LayoutChanged;
 
         public FloatingWidget(VapePet owner, string widgetId, Size designSize, Size actualSize, Point pos, Action<Graphics, Rectangle> painter, Action hideAction)
@@ -475,7 +495,7 @@ partial class VapePet
             StartPosition = FormStartPosition.Manual;
             MinimumSize = new Size((int)(designSize.Width * 0.70f), (int)(designSize.Height * 0.70f));
             MaximumSize = new Size((int)(designSize.Width * 1.75f), (int)(designSize.Height * 1.75f));
-            Size = ScaledSize(actualSize.Width / (float)baseSize.Width);
+            Size = actualSize;
             Location = ClampToScreens(pos, Size);
             Owner = owner;
             BackColor = Color.FromArgb(15, 20, 31);
@@ -562,9 +582,10 @@ partial class VapePet
                 m.Show(Cursor.Position); return;
             }
             if (e.Button != MouseButtons.Left) return;
-            if (e.X >= Width - 18 && e.Y >= Height - 18)
+            resizeEdge = EdgeAt(e.Location);
+            if (resizeEdge != Edge.None)
             {
-                resizing = true; moved = false; downMouse = Cursor.Position; downSize = Size; Capture = true; return;
+                resizing = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downSize = Size; Capture = true; return;
             }
             dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location; Capture = true;
         }
@@ -575,13 +596,15 @@ partial class VapePet
             {
                 Point cur0 = Cursor.Position;
                 int dx = cur0.X - downMouse.X, dy = cur0.Y - downMouse.Y;
-                float sx = dx / (float)baseSize.Width, sy = dy / (float)baseSize.Height;
-                Size = ScaledSize(downSize.Width / (float)baseSize.Width + (Math.Abs(sx) >= Math.Abs(sy) ? sx : sy));
-                Cursor = Cursors.SizeNWSE; return;
+                bool left = resizeEdge.HasFlag(Edge.Left), top = resizeEdge.HasFlag(Edge.Top);
+                int width = Math.Clamp(downSize.Width + (left ? -dx : resizeEdge.HasFlag(Edge.Right) ? dx : 0), MinimumSize.Width, MaximumSize.Width);
+                int height = Math.Clamp(downSize.Height + (top ? -dy : resizeEdge.HasFlag(Edge.Bottom) ? dy : 0), MinimumSize.Height, MaximumSize.Height);
+                SetBounds(downWindow.X + (left ? downSize.Width - width : 0),
+                    downWindow.Y + (top ? downSize.Height - height : 0), width, height);
+                return;
             }
-            bool overGrip = e.X >= Width - 18 && e.Y >= Height - 18;
             bool overClose = CloseBounds.Contains(LogicalPoint(e.Location));
-            if (!dragging) { Cursor = overGrip ? Cursors.SizeNWSE : overClose ? Cursors.Hand : Cursors.Default; return; }
+            if (!dragging) { Cursor = overClose ? Cursors.Hand : EdgeCursor(EdgeAt(e.Location)); return; }
             Point cur = Cursor.Position;
             if (Math.Abs(cur.X - downMouse.X) > 3 || Math.Abs(cur.Y - downMouse.Y) > 3) moved = true;
             if (moved) Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);

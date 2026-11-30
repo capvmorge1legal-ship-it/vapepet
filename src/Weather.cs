@@ -112,6 +112,7 @@ partial class VapePet
 
     void SaveSettings()
     {
+        if (uiPreviewData) return;
         try
         {
             List<string> sl = new List<string>(new string[] {
