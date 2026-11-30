@@ -9,34 +9,43 @@ partial class VapePet
     FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat;
     public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false;
     public Point weatherWidgetPos = Point.Empty, infoWidgetPos = Point.Empty, musicWidgetPos = Point.Empty, quickWidgetPos = Point.Empty;
+    public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
     int widgetsTick;
 
     void EnsureFloatingWidgets()
     {
         if (!floatingWidgets) { HideFloatingWidgets(); return; }
         if (weatherFloat == null || weatherFloat.IsDisposed)
-            weatherFloat = NewWidget("weather", new Size(280, 92), weatherWidgetPos, DrawWeatherFloat, delegate { wxShow = false; SaveSettings(); HudChanged(); });
+            weatherFloat = NewWidget("weather", new Size(280, 92), weatherWidgetPos, weatherWidgetSize, DrawWeatherFloat, delegate { wxShow = false; SaveSettings(); HudChanged(); });
         if (infoFloat == null || infoFloat.IsDisposed)
-            infoFloat = NewWidget("info", new Size(292, 168), infoWidgetPos, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
+            infoFloat = NewWidget("info", new Size(292, 168), infoWidgetPos, infoWidgetSize, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
         if (musicFloat == null || musicFloat.IsDisposed)
-            musicFloat = NewWidget("music", new Size(300, 120), musicWidgetPos, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
+            musicFloat = NewWidget("music", new Size(300, 120), musicWidgetPos, musicWidgetSize, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
         if (quickFloat == null || quickFloat.IsDisposed)
-            quickFloat = NewWidget("quick", new Size(300, 150), quickWidgetPos, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
+            quickFloat = NewWidget("quick", new Size(300, 150), quickWidgetPos, quickWidgetSize, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
         SyncFloatingVisibility();
     }
 
-    FloatingWidget NewWidget(string id, Size size, Point saved, Action<Graphics, Rectangle> draw, Action hide)
+    FloatingWidget NewWidget(string id, Size baseSize, Point saved, Size savedSize, Action<Graphics, Rectangle> draw, Action hide)
     {
         Rectangle wa = PetScreen.WorkingArea;
+        Size actualSize = savedSize.Width > 0 && savedSize.Height > 0 ? savedSize : baseSize;
         Point pos = saved == Point.Empty
-            ? new Point(wa.Right - size.Width - 18, wa.Top + 18 + (id == "info" ? 104 : id == "music" ? 286 : id == "quick" ? 420 : 0))
+            ? new Point(wa.Right - actualSize.Width - 18, wa.Top + 18 + (id == "info" ? 104 : id == "music" ? 286 : id == "quick" ? 420 : 0))
             : saved;
-        FloatingWidget w = new FloatingWidget(this, id, size, pos, draw, hide);
+        FloatingWidget w = new FloatingWidget(this, id, baseSize, actualSize, pos, draw, hide);
         w.MovedByUser = delegate (Point p) {
             if (id == "weather") weatherWidgetPos = p;
             else if (id == "info") infoWidgetPos = p;
             else if (id == "music") musicWidgetPos = p;
             else quickWidgetPos = p;
+            SaveSettings();
+        };
+        w.ResizedByUser = delegate (Size z) {
+            if (id == "weather") weatherWidgetSize = z;
+            else if (id == "info") infoWidgetSize = z;
+            else if (id == "music") musicWidgetSize = z;
+            else quickWidgetSize = z;
             SaveSettings();
         };
         return w;
@@ -73,6 +82,7 @@ partial class VapePet
     void ResetWidgetLayout()
     {
         weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = Point.Empty;
+        weatherWidgetSize = infoWidgetSize = musicWidgetSize = quickWidgetSize = Size.Empty;
         foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat })
             try { if (f != null && !f.IsDisposed) f.Close(); } catch { }
         weatherFloat = infoFloat = musicFloat = quickFloat = null;
@@ -236,39 +246,88 @@ partial class VapePet
 
     class FloatingWidget : Form
     {
-        readonly VapePet p; readonly string id; readonly Action<Graphics, Rectangle> draw; readonly Action hide;
-        bool dragging, moved; Point downMouse, downWindow, downClient;
+        readonly VapePet p; readonly string id; readonly Action<Graphics, Rectangle> draw; readonly Action hide; readonly Size baseSize;
+        bool dragging, moved, resizing; Point downMouse, downWindow, downClient; Size downSize;
         public Action<Point> MovedByUser;
+        public Action<Size> ResizedByUser;
 
-        public FloatingWidget(VapePet owner, string widgetId, Size size, Point pos, Action<Graphics, Rectangle> painter, Action hideAction)
+        public FloatingWidget(VapePet owner, string widgetId, Size designSize, Size actualSize, Point pos, Action<Graphics, Rectangle> painter, Action hideAction)
         {
-            p = owner; id = widgetId; draw = painter; hide = hideAction;
+            p = owner; id = widgetId; draw = painter; hide = hideAction; baseSize = designSize;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-            StartPosition = FormStartPosition.Manual; Size = size; Location = ClampToScreens(pos, size);
+            StartPosition = FormStartPosition.Manual; Size = actualSize; MinimumSize = new Size((int)(designSize.Width * 0.70f), (int)(designSize.Height * 0.70f)); MaximumSize = new Size((int)(designSize.Width * 1.75f), (int)(designSize.Height * 1.75f)); Location = ClampToScreens(pos, actualSize);
             Owner = owner;
             BackColor = Color.FromArgb(15, 20, 31);
             Region = new Region(RoundRect(0, 0, Width, Height, 18));
         }
         protected override bool ShowWithoutActivation { get { return true; } }
-        protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); draw(e.Graphics, ClientRectangle); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            GraphicsState st = e.Graphics.Save();
+            float sx = Width / (float)baseSize.Width, sy = Height / (float)baseSize.Height;
+            e.Graphics.ScaleTransform(sx, sy);
+            draw(e.Graphics, new Rectangle(0, 0, baseSize.Width, baseSize.Height));
+            e.Graphics.Restore(st);
+            // resize grip
+            using (Pen gp = new Pen(Color.FromArgb(105, 160, 174, 194), 1f))
+            {
+                gp.StartCap = gp.EndCap = LineCap.Round;
+                for (int i = 0; i < 3; i++) e.Graphics.DrawLine(gp, Width - 6 - i * 4, Height - 3, Width - 3, Height - 6 - i * 4);
+            }
+        }
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (IsHandleCreated) Region = new Region(RoundRect(0, 0, Width, Height, 14));
+            Invalidate();
+        }
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button == MouseButtons.Right) { ContextMenuStrip m = new ContextMenuStrip(); m.Items.Add("Скрыть виджет", null, delegate { hide(); Hide(); }); m.Show(Cursor.Position); return; }
-            if (e.Button != MouseButtons.Left) return;
-            if (id == "music" && e.Y > 68)
+            if (e.Button == MouseButtons.Right)
             {
-                if (e.X >= 175 && e.X < 211) { p.MediaPrev(); return; }
-                if (e.X >= 211 && e.X < 255) { p.MediaToggle(); return; }
-                if (e.X >= 255 && e.X < 294) { p.MediaNext(); return; }
+                ContextMenuStrip m = new ContextMenuStrip();
+                m.Items.Add("Размер по умолчанию", null, delegate { Size = baseSize; if (ResizedByUser != null) ResizedByUser(Size); });
+                m.Items.Add("Скрыть виджет", null, delegate { hide(); Hide(); });
+                m.Show(Cursor.Position); return;
             }
-            if (id == "quick" && e.Y >= 45) { p.QuickActionClick(e.Location); return; }
+            if (e.Button != MouseButtons.Left) return;
+            if (e.X >= Width - 18 && e.Y >= Height - 18)
+            {
+                resizing = true; moved = false; downMouse = Cursor.Position; downSize = Size; Capture = true; return;
+            }
+            if (id == "music" && e.Y > Height * 0.56f)
+            {
+                float lx = e.X * baseSize.Width / (float)Width;
+                if (lx >= 175 && lx < 211) { p.MediaPrev(); return; }
+                if (lx >= 211 && lx < 255) { p.MediaToggle(); return; }
+                if (lx >= 255 && lx < 294) { p.MediaNext(); return; }
+            }
+            if (id == "quick" && e.Y >= Height * 0.28f)
+            {
+                Point logical = new Point((int)(e.X * baseSize.Width / (float)Width), (int)(e.Y * baseSize.Height / (float)Height));
+                p.QuickActionClick(logical); return;
+            }
             dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location; Capture = true;
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (!dragging) return;
+            if (resizing)
+            {
+                Point cur0 = Cursor.Position;
+                int dx = cur0.X - downMouse.X, dy = cur0.Y - downMouse.Y;
+                float aspect = baseSize.Width / (float)baseSize.Height;
+                int nw = Math.Max(MinimumSize.Width, Math.Min(MaximumSize.Width, downSize.Width + dx));
+                int nh = (int)Math.Round(nw / aspect);
+                if (nh < MinimumSize.Height) { nh = MinimumSize.Height; nw = (int)Math.Round(nh * aspect); }
+                if (nh > MaximumSize.Height) { nh = MaximumSize.Height; nw = (int)Math.Round(nh * aspect); }
+                Size = new Size(nw, nh);
+                Cursor = Cursors.SizeNWSE; return;
+            }
+            bool overGrip = e.X >= Width - 18 && e.Y >= Height - 18;
+            if (!dragging) { Cursor = overGrip ? Cursors.SizeNWSE : Cursors.Default; return; }
             Point cur = Cursor.Position;
             if (Math.Abs(cur.X - downMouse.X) > 3 || Math.Abs(cur.Y - downMouse.Y) > 3) moved = true;
             if (moved) Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);
@@ -276,6 +335,14 @@ partial class VapePet
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            if (resizing)
+            {
+                resizing = false; Capture = false; Cursor = Cursors.Default;
+                Location = ClampToScreens(Location, Size);
+                if (ResizedByUser != null) ResizedByUser(Size);
+                if (MovedByUser != null) MovedByUser(Location);
+                return;
+            }
             if (!dragging) return;
             dragging = false; Capture = false;
             if (!moved)
