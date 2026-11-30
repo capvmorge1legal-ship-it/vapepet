@@ -73,6 +73,10 @@ partial class VapePet
                 if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_quick") quickWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_weather_size") weatherWidgetSize = ParseWidgetSize(val);
+                if (k == "widget_info_size") infoWidgetSize = ParseWidgetSize(val);
+                if (k == "widget_music_size") musicWidgetSize = ParseWidgetSize(val);
+                if (k == "widget_quick_size") quickWidgetSize = ParseWidgetSize(val);
                 if (k == "autoupd") autoUpdate = val != "0";
                 if (k == "hidefs") hideInFullscreen = val != "0";
                 if (k == "monitor") petMonitor = val;
@@ -98,6 +102,7 @@ partial class VapePet
                 // В 3.3.1 начинаем с аккуратной раскладки и не показываем quick actions без запроса.
                 quickWidgetShow = false;
                 weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = Point.Empty;
+                weatherWidgetSize = infoWidgetSize = musicWidgetSize = quickWidgetSize = Size.Empty;
             }
             if (aiKey.Length == 0 && aiFormat == "anthropic") { aiFormat = "openai"; aiUrl = GeminiUrl; aiModel = "gemini-3.8-flash"; }
         }
@@ -121,7 +126,12 @@ partial class VapePet
             sl.Add("widget_weather=" + WidgetPoint(weatherWidgetPos));
             sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
             sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
-            sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos)); sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
+            sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos));
+            sl.Add("widget_weather_size=" + WidgetSize(weatherWidgetSize));
+            sl.Add("widget_info_size=" + WidgetSize(infoWidgetSize));
+            sl.Add("widget_music_size=" + WidgetSize(musicWidgetSize));
+            sl.Add("widget_quick_size=" + WidgetSize(quickWidgetSize));
+            sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
             sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + AppVersion);
             sl.Add("links=1");
             foreach (string[] l in links) sl.Add("link=" + l[0].Replace("|", "/") + "|" + l[1]);
@@ -142,6 +152,20 @@ partial class VapePet
         return Point.Empty;
     }
     static string WidgetPoint(Point p) { return p.X + "," + p.Y; }
+    static Size ParseWidgetSize(string value)
+    {
+        try
+        {
+            string[] p = value.ToLowerInvariant().Split('x');
+            int w, h;
+            if (p.Length == 2 && int.TryParse(p[0], out w) && int.TryParse(p[1], out h) && w > 0 && h > 0) return new Size(w, h);
+        }
+        catch { }
+        return Size.Empty;
+    }
+    static string WidgetSize(Size s) { return s.Width > 0 && s.Height > 0 ? s.Width + "x" + s.Height : "0x0"; }
+
+
 
     static string Http(string url)
     {
