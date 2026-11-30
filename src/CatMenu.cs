@@ -489,7 +489,10 @@ partial class VapePet
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Bg1, Bg2, 90f)) g.FillRectangle(b, ClientRectangle);
-            using (Pen sh = new Pen(Color.FromArgb(135, MenuTeal), 1)) g.DrawLine(sh, S(12), 1, Width - S(12), 1);
+            // street-art accents
+            using (Pen sh = new Pen(Color.FromArgb(170, MenuTeal), S(1.2f))) { sh.StartCap = sh.EndCap = LineCap.Round; g.DrawLine(sh, S(12), 1, Width - S(12), 1); g.DrawLine(sh, S(18), S(8), S(82), S(3)); }
+            using (Pen og = new Pen(Color.FromArgb(175, MenuAc), S(1.4f))) { og.StartCap = og.EndCap = LineCap.Round; g.DrawArc(og, Width - S(86), -S(11), S(72), S(34), 10, 125); }
+            using (SolidBrush dot = new SolidBrush(Color.FromArgb(85, MenuAc))) { g.FillEllipse(dot, Width - S(32), S(8), S(5), S(5)); g.FillEllipse(dot, Width - S(23), S(13), S(3), S(3)); }
             if (!roundedByDwm) using (GraphicsPath gp = RoundRect(0.5f, 0.5f, Width - 1.5f, Height - 1.5f, S(9))) using (Pen pen = new Pen(Edge, 1)) g.DrawPath(pen, gp);
             for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hover || (Child != null && childOf != null && rows[i].Item == childOf && rows[i].Hint == null));
         }
