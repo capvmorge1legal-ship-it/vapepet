@@ -101,57 +101,94 @@ partial class VapePet
     void DrawWidgetShell(Graphics g, Rectangle r, string title, Color accent)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        RectangleF card = new RectangleF(1, 1, r.Width - 3, r.Height - 3);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        RectangleF card = new RectangleF(1.5f, 1.5f, r.Width - 3.5f, r.Height - 3.5f);
         using (GraphicsPath p = RoundRect(card.X, card.Y, card.Width, card.Height, 14))
         {
-            using (LinearGradientBrush b = new LinearGradientBrush(card, Color.FromArgb(248, 29, 35, 49), Color.FromArgb(250, 19, 24, 36), 90f))
+            using (LinearGradientBrush b = new LinearGradientBrush(card, Color.FromArgb(250, 28, 35, 49), Color.FromArgb(252, 16, 21, 32), 90f))
                 g.FillPath(b, p);
-            using (Pen edge = new Pen(Color.FromArgb(105, 82, 93, 113), 1f))
-                g.DrawPath(edge, p);
+            using (Pen glow = new Pen(Color.FromArgb(55, accent), 4f)) g.DrawPath(glow, p);
+            using (Pen edge = new Pen(Color.FromArgb(205, accent), 1.2f)) g.DrawPath(edge, p);
         }
-
-        using (GraphicsPath ac = RoundRect(13, 7, 34, 3, 1.5f))
-        using (SolidBrush ab = new SolidBrush(Color.FromArgb(225, accent)))
-            g.FillPath(ab, ac);
+        using (Pen shine = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
+            g.DrawLine(shine, 18, 35, r.Width - 18, 35);
 
         using (Font ft = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (SolidBrush tb = new SolidBrush(Color.FromArgb(243, 246, 250)))
-            g.DrawString(title, ft, tb, 15, 14);
+        using (SolidBrush tb = new SolidBrush(Color.FromArgb(245, 248, 252)))
+            g.DrawString(title, ft, tb, 16, 14);
 
-        using (Pen line = new Pen(Color.FromArgb(52, 68, 89), 1f))
-            g.DrawLine(line, 14, 34, r.Width - 14, 34);
-
-        // tiny drag cue
-        using (SolidBrush d = new SolidBrush(Color.FromArgb(105, 162, 174, 192)))
+        using (Pen art = new Pen(Color.FromArgb(145, accent), 2f))
         {
-            g.FillEllipse(d, r.Width - 28, 17, 3, 3);
-            g.FillEllipse(d, r.Width - 21, 17, 3, 3);
-            g.FillEllipse(d, r.Width - 14, 17, 3, 3);
+            art.StartCap = art.EndCap = LineCap.Round;
+            g.DrawLine(art, 15, 7, 65, 4);
+            g.DrawArc(art, r.Width - 58, 4, 42, 18, 5, 112);
+        }
+        using (SolidBrush d = new SolidBrush(Color.FromArgb(88, accent)))
+        {
+            g.FillEllipse(d, r.Width - 26, 16, 4, 4);
+            g.FillEllipse(d, r.Width - 18, 20, 2.5f, 2.5f);
         }
     }
 
     void DrawWeatherFloat(Graphics g, Rectangle r)
     {
-        DrawWidgetShell(g, r, "Погода", Color.FromArgb(54, 194, 190));
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        DrawWidgetShell(g, r, "Погода", Color.FromArgb(76, 205, 218));
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+        Rectangle sky = new Rectangle(10, 38, r.Width - 20, r.Height - 48);
+        using (GraphicsPath sp = RoundRect(sky.X, sky.Y, sky.Width, sky.Height, 10))
+        {
+            GraphicsState st = g.Save(); g.SetClip(sp);
+            using (LinearGradientBrush sb = new LinearGradientBrush(sky, Color.FromArgb(54, 67, 113), Color.FromArgb(25, 31, 57), 90f)) g.FillRectangle(sb, sky);
+            using (SolidBrush star = new SolidBrush(Color.FromArgb(120, 235, 240, 255)))
+            {
+                for (int i = 0; i < 18; i++)
+                {
+                    int sx = sky.X + 8 + ((i * 37) % Math.Max(12, sky.Width - 20));
+                    int sy = sky.Y + 6 + ((i * 19) % Math.Max(10, sky.Height / 2));
+                    float rr = (i % 3 == 0) ? 1.8f : 1.1f; g.FillEllipse(star, sx, sy, rr, rr);
+                }
+            }
+            // skyline silhouette
+            using (SolidBrush city = new SolidBrush(Color.FromArgb(130, 12, 18, 31)))
+            {
+                int baseY = sky.Bottom - 5;
+                for (int x = sky.X; x < sky.Right; x += 13)
+                {
+                    int hh = 9 + ((x * 7) % 20);
+                    g.FillRectangle(city, x, baseY - hh, 10, hh + 5);
+                }
+            }
+            g.Restore(st);
+        }
+
         using (Font temp = new Font("Segoe UI Semibold", 28f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (Font mid = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font small = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (Brush white = new SolidBrush(Color.FromArgb(244, 247, 251)))
-        using (Brush dim = new SolidBrush(Color.FromArgb(165, 180, 201)))
+        using (Font small = new Font("Segoe UI", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Brush white = new SolidBrush(Color.FromArgb(248, 250, 253)))
+        using (Brush dim = new SolidBrush(Color.FromArgb(195, 208, 226)))
         {
             if (!wxOk)
             {
-                g.DrawString(wxErr != null ? "Нет связи" : "Загрузка…", mid, white, 18, 51);
+                g.DrawString(wxErr != null ? "Нет связи" : "Загрузка…", mid, white, 18, 53);
                 return;
             }
             int t = (int)Math.Round(wxTemp), fl = (int)Math.Round(wxFeels);
             string ts = (t < 0 ? "−" + (-t) : (t > 0 ? "+" + t : "0")) + "°";
-            g.DrawString(ts, temp, white, 18, 46);
-            g.DrawString(WxText(wxCode), mid, white, 92, 47);
-            g.DrawString("ощущ. " + (fl < 0 ? "−" + (-fl) : fl.ToString()) + "°", small, dim, 92, 65);
-            g.DrawString(wxCity + " · ветер " + wxWind.ToString("0") + " м/с", small, dim, 92, 78);
+            g.DrawString(ts, temp, white, 20, 49);
+            g.DrawString(WxText(wxCode), mid, white, 93, 49);
+            g.DrawString("Ощущается " + (fl < 0 ? "−" + (-fl) : fl.ToString()) + "°", small, dim, 93, 67);
+            g.DrawString(wxCity + " · ветер " + wxWind.ToString("0") + " м/с", small, dim, 93, 82);
+        }
+
+        // soft cloud, like the reference card
+        using (SolidBrush cloud = new SolidBrush(Color.FromArgb(215, 238, 242, 250)))
+        {
+            float cx = r.Width - 47, cy = 64;
+            g.FillEllipse(cloud, cx - 25, cy - 3, 27, 17);
+            g.FillEllipse(cloud, cx - 12, cy - 14, 27, 27);
+            g.FillEllipse(cloud, cx + 2, cy - 4, 26, 18);
+            g.FillRectangle(cloud, cx - 20, cy + 2, 42, 11);
         }
     }
 
@@ -189,6 +226,10 @@ partial class VapePet
     {
         DrawWidgetShell(g, r, MediaIsYandex ? "Яндекс Музыка" : "Музыка", Color.FromArgb(255, 157, 52));
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        // vinyl disc behind artwork
+        using (SolidBrush vinyl = new SolidBrush(Color.FromArgb(225, 20, 22, 27))) g.FillEllipse(vinyl, 45, 47, 50, 50);
+        using (Pen ring = new Pen(Color.FromArgb(75, 255, 255, 255), 1f)) { g.DrawEllipse(ring, 51, 53, 38, 38); g.DrawEllipse(ring, 57, 59, 26, 26); }
+        using (SolidBrush lbl = new SolidBrush(Color.FromArgb(228, 255, 157, 52))) g.FillEllipse(lbl, 67, 69, 8, 8);
         Rectangle art = new Rectangle(14, 43, 54, 54);
         using (GraphicsPath p = RoundRect(art.X, art.Y, art.Width, art.Height, 10))
         {
@@ -216,13 +257,13 @@ partial class VapePet
         {
             string t = string.IsNullOrWhiteSpace(mediaTitle) ? "Нет активного трека" : mediaTitle;
             string a = string.IsNullOrWhiteSpace(mediaArtist) ? (MediaIsYandex ? "Яндекс Музыка" : "Медиасессия Windows") : mediaArtist;
-            g.DrawString(t, title, white, new RectangleF(80, 43, r.Width - 94, 18));
-            g.DrawString(a, artist, dim, new RectangleF(80, 62, r.Width - 94, 16));
+            g.DrawString(t, title, white, new RectangleF(108, 43, r.Width - 122, 18));
+            g.DrawString(a, artist, dim, new RectangleF(108, 62, r.Width - 122, 16));
             string tm = mediaDuration > TimeSpan.Zero ? MediaTime(mediaPosition) + " / " + MediaTime(mediaDuration) : "";
-            g.DrawString(tm, artist, dim, 80, 84);
+            g.DrawString(tm, artist, dim, 108, 84);
         }
 
-        RectangleF track = new RectangleF(80, 80, 86, 2.5f);
+        RectangleF track = new RectangleF(108, 80, 70, 2.5f);
         using (Brush bg = new SolidBrush(Color.FromArgb(61, 75, 96))) g.FillRectangle(bg, track);
         if (mediaDuration.TotalMilliseconds > 1)
         {
