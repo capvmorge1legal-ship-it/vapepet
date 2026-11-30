@@ -64,6 +64,21 @@ partial class VapePet
             try { if (f != null && !f.IsDisposed) f.Hide(); } catch { }
     }
 
+    void ShowAllWidgets()
+    {
+        wxShow = true; panelShow = true; musicWidgetShow = true; quickWidgetShow = true; floatingWidgets = true;
+        EnsureFloatingWidgets(); SaveSettings(); HudChanged();
+    }
+
+    void ResetWidgetLayout()
+    {
+        weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = Point.Empty;
+        foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat })
+            try { if (f != null && !f.IsDisposed) f.Close(); } catch { }
+        weatherFloat = infoFloat = musicFloat = quickFloat = null;
+        EnsureFloatingWidgets(); SaveSettings(); HudChanged();
+    }
+
     void WidgetsTick()
     {
         if (++widgetsTick < 15) return;
