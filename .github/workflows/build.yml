@@ -21,6 +21,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item installer\* dist -Force
           Get-ChildItem dist | Format-Table Name, Length
+      - name: Render UI preview
+        shell: powershell
+        run: |
+          $preview = Join-Path $PWD "ui-preview.png"
+          & .\dist\VapePet.exe --ui-preview $preview
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $preview)) {
+            if (Test-Path "$preview.error.txt") { Get-Content "$preview.error.txt" }
+            exit 1
+          }
+          Get-Item $preview | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: VapePet
@@ -28,6 +38,7 @@ jobs:
             dist/VapePet.exe
             dist/install.ps1
             dist/*.cmd
+            ui-preview.png
       - name: Test pre-release (не попадает в автообновление)
         uses: softprops/action-gh-release@v2
         with:
