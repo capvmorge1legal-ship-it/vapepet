@@ -388,10 +388,7 @@ partial class VapePet
             if (e.Button != MouseButtons.Left) return;
             if (CloseR.Contains(e.Location)) { Close(); return; }
             if (MinR.Contains(e.Location)) { WindowState = FormWindowState.Minimized; return; }
-            if (e.Y < TitleH)
-            {
-                ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); return;
-            }
+
             if (hoverTab >= 0) { cur = hoverTab; scroll = 0; Layout2(); Invalidate(); return; }
             if (cur >= tabs.Count || hoverRow < 0 || hoverRow >= tabs[cur].Rows.Count) return;
             SRow r = tabs[cur].Rows[hoverRow];
@@ -461,6 +458,16 @@ partial class VapePet
                 for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hoverRow);
             }
             g.ResetTransform(); g.ResetClip();
+            DrawWindowFrame(g);
+        }
+
+        void DrawWindowFrame(Graphics g)
+        {
+            RectangleF rr = new RectangleF(S(1), S(1), ClientSize.Width - S(2), ClientSize.Height - S(2));
+            using (GraphicsPath p = RoundRect(rr.X, rr.Y, rr.Width, rr.Height, S(15)))
+            using (LinearGradientBrush eb = new LinearGradientBrush(rr, Color.FromArgb(220, 35, 205, 200), Color.FromArgb(220, 255, 157, 52), 18f))
+            using (Pen pen = new Pen(eb, S(1.4f)))
+                g.DrawPath(pen, p);
         }
 
         void DrawTitleBar(Graphics g)
