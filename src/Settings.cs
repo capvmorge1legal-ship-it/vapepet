@@ -152,10 +152,9 @@ partial class VapePet
                 if (!it.Available || it is ToolStripSeparator) continue;
                 if (IsHeader(it))
                 {
-                    string name = Clean(it.Text);
-                    if (name.Length > 1) name = name.Substring(0, 1).ToUpperInvariant() + name.Substring(1).ToLowerInvariant();
-                    t = new STab(); t.Name = name.StartsWith("Версия") ? "Обновления" : name; tabs.Add(t);
-                    if (name.StartsWith("Версия")) { SRow v = new SRow(); v.Kind = 4; v.Text = "Установлена версия " + AppVersion + ". Новые версии ставятся сами из GitHub (не чаще раза в 6 часов)."; t.Rows.Add(v); }
+                    string name = Clean(it.Text).Trim();
+                    t = new STab(); t.Name = name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase) ? "Обновления" : name; tabs.Add(t);
+                    if (name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase)) { SRow v = new SRow(); v.Kind = 4; v.Text = "Установлена версия " + AppVersion + ". Новые версии ставятся сами из GitHub (не чаще раза в 6 часов)."; t.Rows.Add(v); }
                     continue;
                 }
                 if (t == null) { t = new STab(); t.Name = "Основное"; tabs.Add(t); }
@@ -422,13 +421,9 @@ partial class VapePet
                         using (SolidBrush b = new SolidBrush(on ? Color.FromArgb(71, 49, 36) : Color.FromArgb(31, 41, 57))) g.FillPath(b, gp);
                         using (Pen ep = new Pen(on ? Color.FromArgb(100, 255, 157, 52) : Color.FromArgb(55, 70, 91), 1f)) g.DrawPath(ep, gp);
                     }
-                Color ta = TabAccent(t.Name);
+                Color ta = on ? MenuAc : Color.FromArgb(230, 235, 242);
                 Rectangle ir = new Rectangle(t.R.X + S(10), t.R.Y + S(8), S(26), S(26));
-                using (GraphicsPath ip = RoundRect(ir.X, ir.Y, ir.Width, ir.Height, S(7)))
-                using (SolidBrush ib = new SolidBrush(Color.FromArgb(on ? 225 : 150, ta))) g.FillPath(ib, ip);
-                using (Font fi = new Font("Segoe UI Symbol", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
-                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                using (SolidBrush wb = new SolidBrush(Color.White)) g.DrawString(TabGlyph(t.Name), fi, wb, ir, sf);
+                DrawTabIcon(g, ir, t.Name, ta);
                 if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(8), S(3), t.R.Height - S(16), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
                 TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(44), t.R.Y, t.R.Width - S(50), t.R.Height), on ? Color.FromArgb(255, 224, 190) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
@@ -762,18 +757,62 @@ partial class VapePet
             if (n.StartsWith("обнов")) return Color.FromArgb(76, 142, 220);
             return Color.FromArgb(100, 119, 147);
         }
-        static string TabGlyph(string name)
+        static void DrawTabIcon(Graphics g, Rectangle r, string name, Color color)
         {
             string n = (name ?? "").ToLowerInvariant();
-            if (n.StartsWith("общ")) return "●";
-            if (n.StartsWith("кот")) return "♢";
-            if (n.StartsWith("погод")) return "☁";
-            if (n.Contains("сеть") || n.Contains("vpn")) return "⌁";
-            if (n.Contains("ии") || n.Contains("голос")) return "✦";
-            if (n.StartsWith("интег")) return "◇";
-            if (n.StartsWith("обнов")) return "↻";
-            if (n.StartsWith("о прилож")) return "i";
-            return "•";
+            using (Pen p = new Pen(color, Math.Max(1.5f, r.Width / 13f)))
+            using (SolidBrush b = new SolidBrush(color))
+            {
+                p.StartCap = p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+                float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, u = r.Width / 26f;
+                if (n.StartsWith("общ"))
+                {
+                    g.FillEllipse(b, cx - 5*u, cy - 1*u, 10*u, 8*u);
+                    g.FillEllipse(b, cx - 9*u, cy - 8*u, 5*u, 6*u); g.FillEllipse(b, cx - 3*u, cy - 11*u, 5*u, 6*u);
+                    g.FillEllipse(b, cx + 2*u, cy - 11*u, 5*u, 6*u); g.FillEllipse(b, cx + 7*u, cy - 8*u, 5*u, 6*u);
+                }
+                else if (n.StartsWith("кот"))
+                {
+                    PointF[] pts = {
+                        new PointF(cx-9*u,cy-4*u),new PointF(cx-6*u,cy-12*u),new PointF(cx-1*u,cy-7*u),
+                        new PointF(cx+1*u,cy-7*u),new PointF(cx+6*u,cy-12*u),new PointF(cx+9*u,cy-4*u),
+                        new PointF(cx+8*u,cy+6*u),new PointF(cx,cy+11*u),new PointF(cx-8*u,cy+6*u)
+                    };
+                    g.DrawPolygon(p, pts); g.FillEllipse(b,cx-4*u,cy-1*u,2*u,2*u); g.FillEllipse(b,cx+2*u,cy-1*u,2*u,2*u); g.DrawLine(p,cx,cy+2*u,cx,cy+4*u);
+                }
+                else if (n.StartsWith("погод"))
+                {
+                    g.DrawEllipse(p,cx-8*u,cy-5*u,9*u,9*u); g.DrawEllipse(p,cx-2*u,cy-9*u,11*u,11*u);
+                    g.DrawArc(p,cx-10*u,cy-2*u,20*u,11*u,0,180); g.DrawLine(p,cx-10*u,cy+3*u,cx+10*u,cy+3*u);
+                }
+                else if (n.Contains("сеть") || n.Contains("vpn"))
+                {
+                    g.DrawArc(p,cx-10*u,cy-8*u,20*u,16*u,205,130); g.DrawArc(p,cx-7*u,cy-4*u,14*u,11*u,205,130);
+                    g.DrawArc(p,cx-4*u,cy,8*u,6*u,205,130); g.FillEllipse(b,cx-1.5f*u,cy+6*u,3*u,3*u);
+                }
+                else if (n.Contains("ии") || n.Contains("голос"))
+                {
+                    g.DrawEllipse(p,cx-8*u,cy-9*u,16*u,18*u); g.DrawLine(p,cx,cy-12*u,cx,cy+12*u);
+                    g.DrawArc(p,cx-11*u,cy-5*u,7*u,10*u,270,180); g.DrawArc(p,cx+4*u,cy-5*u,7*u,10*u,90,180);
+                    g.DrawLine(p,cx-7*u,cy-3*u,cx+7*u,cy-3*u); g.DrawLine(p,cx-7*u,cy+3*u,cx+7*u,cy+3*u);
+                }
+                else if (n.StartsWith("интег"))
+                {
+                    PointF[] top = { new PointF(cx,cy-11*u),new PointF(cx+9*u,cy-6*u),new PointF(cx,cy-1*u),new PointF(cx-9*u,cy-6*u) };
+                    g.DrawPolygon(p,top); g.DrawLine(p,cx-9*u,cy-6*u,cx-9*u,cy+5*u); g.DrawLine(p,cx+9*u,cy-6*u,cx+9*u,cy+5*u);
+                    g.DrawLine(p,cx-9*u,cy+5*u,cx,cy+11*u); g.DrawLine(p,cx+9*u,cy+5*u,cx,cy+11*u); g.DrawLine(p,cx,cy-1*u,cx,cy+11*u);
+                }
+                else if (n.StartsWith("обнов"))
+                {
+                    g.DrawArc(p,cx-9*u,cy-9*u,18*u,18*u,35,280);
+                    g.DrawLine(p,cx+7*u,cy-8*u,cx+10*u,cy-8*u); g.DrawLine(p,cx+10*u,cy-8*u,cx+10*u,cy-4*u);
+                }
+                else
+                {
+                    g.DrawEllipse(p,cx-9*u,cy-9*u,18*u,18*u);
+                    g.DrawLine(p,cx,cy-2*u,cx,cy+7*u); g.FillEllipse(b,cx-1.4f*u,cy-6*u,2.8f*u,2.8f*u);
+                }
+            }
         }
 
         static void DrawSidebarCat(Graphics g, float cx, float cy)
