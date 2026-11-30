@@ -86,9 +86,9 @@ partial class VapePet
             public Rectangle R; public TextBox Box; public string Hint; public string[] Path;
         }
 
-        static readonly Color Bg1 = Color.FromArgb(36, 41, 56), Bg2 = Color.FromArgb(25, 28, 40), Edge = Color.FromArgb(78, 84, 108);
-        static readonly Color TextC = Color.FromArgb(234, 237, 244), DimC = Color.FromArgb(140, 147, 168), HiText = Color.FromArgb(255, 216, 176);
-        static readonly Color HiBg = Color.FromArgb(70, 54, 40), FieldBg = Color.FromArgb(48, 53, 70);
+        static readonly Color Bg1 = Color.FromArgb(25, 32, 48), Bg2 = Color.FromArgb(15, 20, 31), Edge = Color.FromArgb(73, 92, 120);
+        static readonly Color TextC = Color.FromArgb(241, 245, 250), DimC = Color.FromArgb(151, 165, 186), HiText = Color.FromArgb(255, 222, 180);
+        static readonly Color HiBg = Color.FromArgb(72, 48, 32), FieldBg = Color.FromArgb(31, 40, 58);
 
         readonly VapePet p;
         readonly ToolStripItemCollection items;
@@ -489,7 +489,7 @@ partial class VapePet
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Bg1, Bg2, 90f)) g.FillRectangle(b, ClientRectangle);
-            using (Pen sh = new Pen(Color.FromArgb(22, 255, 255, 255), 1)) g.DrawLine(sh, S(12), 1, Width - S(12), 1);
+            using (Pen sh = new Pen(Color.FromArgb(135, MenuTeal), 1)) g.DrawLine(sh, S(12), 1, Width - S(12), 1);
             if (!roundedByDwm) using (GraphicsPath gp = RoundRect(0.5f, 0.5f, Width - 1.5f, Height - 1.5f, S(9))) using (Pen pen = new Pen(Edge, 1)) g.DrawPath(pen, gp);
             for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hover || (Child != null && childOf != null && rows[i].Item == childOf && rows[i].Hint == null));
         }
@@ -500,7 +500,7 @@ partial class VapePet
             switch (r.Kind)
             {
                 case 1:
-                    using (Pen pen = new Pen(Color.FromArgb(54, 59, 78))) g.DrawLine(pen, R.X + S(10), R.Y + R.Height / 2, R.Right - S(10), R.Y + R.Height / 2);
+                    using (Pen pen = new Pen(Color.FromArgb(54, 73, 95))) g.DrawLine(pen, R.X + S(10), R.Y + R.Height / 2, R.Right - S(10), R.Y + R.Height / 2);
                     return;
                 case 2:
                     TextRenderer.DrawText(g, HeadText(r), fHead, new Rectangle(R.X + S(12), R.Y + S(8), R.Width - S(16), R.Height - S(8)), r.Hint == "#found" ? MenuAc : DimC, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix);
@@ -519,8 +519,8 @@ partial class VapePet
                         bool focus = r.Box != null && r.Box.Focused;
                         using (GraphicsPath gp = RoundRect(f.X, f.Y, f.Width, f.Height, S(7)))
                         {
-                            using (SolidBrush b = new SolidBrush(FieldBg)) g.FillPath(b, gp);
-                            using (Pen pen = new Pen(focus ? MenuAc : Color.FromArgb(78, 86, 110), focus ? 1.6f : 1f)) g.DrawPath(pen, gp);
+                            using (LinearGradientBrush b = new LinearGradientBrush(f, Color.FromArgb(38, 49, 70), FieldBg, 90f)) g.FillPath(b, gp);
+                            using (Pen pen = new Pen(focus ? MenuAc : Color.FromArgb(78, 99, 126), focus ? 1.8f : 1f)) g.DrawPath(pen, gp);
                         }
                         return;
                     }
@@ -530,7 +530,7 @@ partial class VapePet
             if (hot && en)
             {
                 using (GraphicsPath gp = RoundRect(R.X, R.Y + 1, R.Width, R.Height - 2, S(7)))
-                using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(84, 62, 42), HiBg, 0f)) g.FillPath(b, gp);
+                using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(92, 59, 34), Color.FromArgb(44, 39, 38), 0f)) g.FillPath(b, gp);
                 using (GraphicsPath ap = RoundRect(R.X + S(2), R.Y + S(9), S(3), R.Height - S(18), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
             }
             bool toggle = r.Item.Tag is string && (string)r.Item.Tag == "toggle";
