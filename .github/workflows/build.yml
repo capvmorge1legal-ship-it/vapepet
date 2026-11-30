@@ -26,11 +26,13 @@ jobs:
         run: |
           $preview = Join-Path $PWD "ui-preview.png"
           & .\dist\VapePet.exe --ui-preview $preview
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $preview)) {
+          $widgets = Join-Path $PWD "widgets-preview.png"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $preview) -or -not (Test-Path $widgets)) {
             if (Test-Path "$preview.error.txt") { Get-Content "$preview.error.txt" }
+            if (Test-Path "$widgets.error.txt") { Get-Content "$widgets.error.txt" }
             exit 1
           }
-          Get-Item $preview | Format-Table Name, Length
+          Get-Item $preview, $widgets | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: VapePet
@@ -39,6 +41,7 @@ jobs:
             dist/install.ps1
             dist/*.cmd
             ui-preview.png
+            widgets-preview.png
       - name: Test pre-release (не попадает в автообновление)
         uses: softprops/action-gh-release@v2
         with:
