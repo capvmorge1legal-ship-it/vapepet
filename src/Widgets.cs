@@ -261,6 +261,18 @@ partial class VapePet
             Region = new Region(RoundRect(0, 0, Width, Height, 18));
         }
         protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams
+        {
+            get { CreateParams cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } // native drop shadow
+        }
+        void SetWidgetScale(float k)
+        {
+            int w = Math.Max(MinimumSize.Width, Math.Min(MaximumSize.Width, (int)Math.Round(baseSize.Width * k)));
+            int h = Math.Max(MinimumSize.Height, Math.Min(MaximumSize.Height, (int)Math.Round(baseSize.Height * k)));
+            Size = new Size(w, h); Location = ClampToScreens(Location, Size);
+            if (ResizedByUser != null) ResizedByUser(Size);
+            if (MovedByUser != null) MovedByUser(Location);
+        }
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
@@ -288,7 +300,14 @@ partial class VapePet
             if (e.Button == MouseButtons.Right)
             {
                 ContextMenuStrip m = new ContextMenuStrip();
-                m.Items.Add("Размер по умолчанию", null, delegate { Size = baseSize; if (ResizedByUser != null) ResizedByUser(Size); });
+                ToolStripMenuItem sm = new ToolStripMenuItem("Размер");
+                sm.DropDownItems.Add("80%", null, delegate { SetWidgetScale(0.80f); });
+                sm.DropDownItems.Add("100%", null, delegate { SetWidgetScale(1.00f); });
+                sm.DropDownItems.Add("125%", null, delegate { SetWidgetScale(1.25f); });
+                sm.DropDownItems.Add("150%", null, delegate { SetWidgetScale(1.50f); });
+                m.Items.Add(sm);
+                m.Items.Add("Сбросить размер", null, delegate { SetWidgetScale(1.00f); });
+                m.Items.Add(new ToolStripSeparator());
                 m.Items.Add("Скрыть виджет", null, delegate { hide(); Hide(); });
                 m.Show(Cursor.Position); return;
             }
