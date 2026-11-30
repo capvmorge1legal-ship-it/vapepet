@@ -68,9 +68,11 @@ partial class VapePet
                 if (k == "panel") panelShow = val != "0";
                 if (k == "floating_widgets") floatingWidgets = val != "0";
                 if (k == "music_widget") musicWidgetShow = val != "0";
+                if (k == "quick_widget") quickWidgetShow = val != "0";
                 if (k == "widget_weather") weatherWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_quick") quickWidgetPos = ParseWidgetPoint(val);
                 if (k == "autoupd") autoUpdate = val != "0";
                 if (k == "hidefs") hideInFullscreen = val != "0";
                 if (k == "monitor") petMonitor = val;
@@ -108,9 +110,11 @@ partial class VapePet
             sl.Add("panel=" + (panelShow ? "1" : "0"));
             sl.Add("floating_widgets=" + (floatingWidgets ? "1" : "0"));
             sl.Add("music_widget=" + (musicWidgetShow ? "1" : "0"));
+            sl.Add("quick_widget=" + (quickWidgetShow ? "1" : "0"));
             sl.Add("widget_weather=" + WidgetPoint(weatherWidgetPos));
             sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
-            sl.Add("widget_music=" + WidgetPoint(musicWidgetPos)); sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
+            sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
+            sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos)); sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
             sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + AppVersion);
             sl.Add("links=1");
             foreach (string[] l in links) sl.Add("link=" + l[0].Replace("|", "/") + "|" + l[1]);
