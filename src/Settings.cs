@@ -384,8 +384,9 @@ partial class VapePet
                 if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(8), S(3), t.R.Height - S(16), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
                 TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(44), t.R.Y, t.R.Width - S(50), t.R.Height), on ? Color.FromArgb(255, 224, 190) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
-            using (Pen foot = new Pen(Color.FromArgb(45, 60, 80), 1f)) g.DrawLine(foot, S(16), ClientSize.Height - S(46), SideW - S(16), ClientSize.Height - S(46));
-            TextRenderer.DrawText(g, "VapePet  " + AppVersion, fSmall, new Rectangle(S(20), ClientSize.Height - S(34), SideW - S(30), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            DrawSidebarCat(g, SideW / 2f, ClientSize.Height - S(110));
+            using (SolidBrush led = new SolidBrush(Color.FromArgb(70, 220, 95))) g.FillEllipse(led, S(28), ClientSize.Height - S(29), S(9), S(9));
+            TextRenderer.DrawText(g, "VapePet  " + AppVersion, fSmall, new Rectangle(S(43), ClientSize.Height - S(34), SideW - S(55), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
             if (cur >= tabs.Count) return;
 
             // compact urban header, integrated with the page
@@ -516,7 +517,7 @@ partial class VapePet
                         using (Pen ep = new Pen(i == 0 ? MenuAc : Color.FromArgb(90, 103, 124), i == 0 ? S(2) : S(1))) g.DrawPath(ep, p);
                     }
                     if (i == 0) { using (Pen sp = new Pen(Color.FromArgb(190, 35, 205, 200), S(3))) { sp.StartCap = sp.EndCap = LineCap.Round; g.DrawLine(sp, t.X + S(8), t.Bottom - S(10), t.Right - S(12), t.Y + S(12)); } }
-                    SizeF ms = g.MeasureString(stn[i], label); g.DrawString(stn[i], label, i == 0 ? new SolidBrush(MenuAc) : wb, t.X + (t.Width - ms.Width) / 2, t.Bottom + S(6));
+                    SizeF ms = g.MeasureString(stn[i], label); using (SolidBrush sb = new SolidBrush(i == 0 ? MenuAc : TextC)) g.DrawString(stn[i], label, sb, t.X + (t.Width - ms.Width) / 2, t.Bottom + S(6));
                 }
             }
         }
@@ -602,19 +603,33 @@ partial class VapePet
                 g.FillEllipse(spray, x + w - 150, y + 16, 5, 5); g.FillEllipse(spray, x + w - 132, y + 31, 3, 3);
                 g.FillEllipse(spray, x + w - 119, y + 10, 3, 3);
             }
-            DrawHeaderCat(g, x + w - 53, y + 43);
-
             using (GraphicsPath ac = RoundRect(x + 16, y + 11, 48, 4, 2))
             using (SolidBrush ab = new SolidBrush(MenuAc)) g.FillPath(ab, ac);
             using (Pen teal = new Pen(Color.FromArgb(145, 35, 205, 200), 2.4f)) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, x + w - 112, y + 18, x + w - 35, y + 10); }
             using (Pen orange = new Pen(Color.FromArgb(135, 255, 157, 52), 2f)) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, x + w - 88, y + 25, 62, 24, 10, 120); }
-            using (Font title = new Font("Segoe UI Semibold", 22f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (Font meta = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (SolidBrush wb = new SolidBrush(Color.FromArgb(246, 248, 251)))
-            using (SolidBrush db = new SolidBrush(Color.FromArgb(152, 168, 190)))
+            if (section == "Общие")
             {
-                g.DrawString(section, title, wb, x + 16, y + 23);
-                g.DrawString("VapePet  /  настройки", meta, db, x + 17, y + 50);
+                using (Font logo = new Font("Segoe UI Black", 34f, FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel))
+                using (Font meta = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+                using (SolidBrush wb = new SolidBrush(Color.FromArgb(242, 238, 231)))
+                using (SolidBrush ob = new SolidBrush(MenuAc))
+                {
+                    g.DrawString("VapePet", logo, wb, x + 56, y + 15);
+                    g.DrawString("STREET DESKTOP PET", meta, ob, x + 61, y + 49);
+                }
+                using (Pen crown = new Pen(MenuAc, 3f)) { crown.LineJoin = LineJoin.Round; g.DrawLines(crown, new PointF[] { new PointF(x + 64, y + 18), new PointF(x + 72, y + 5), new PointF(x + 81, y + 18), new PointF(x + 91, y + 6), new PointF(x + 100, y + 19) }); }
+                DrawHeaderCat(g, x + w - 73, y + 38);
+            }
+            else
+            {
+                using (Font title = new Font("Segoe UI Semibold", 22f, FontStyle.Bold, GraphicsUnit.Pixel))
+                using (Font meta = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
+                using (SolidBrush wb = new SolidBrush(Color.FromArgb(246, 248, 251)))
+                using (SolidBrush db = new SolidBrush(Color.FromArgb(152, 168, 190)))
+                {
+                    g.DrawString(section, title, wb, x + 16, y + 23);
+                    g.DrawString("VapePet  /  настройки", meta, db, x + 17, y + 50);
+                }
             }
         }
 
@@ -646,20 +661,27 @@ partial class VapePet
 
         static Color TabAccent(string name)
         {
-            if (name.StartsWith("Вид")) return Color.FromArgb(255, 157, 52);
-            if (name.StartsWith("Котик")) return Color.FromArgb(54, 194, 190);
-            if (name.StartsWith("Погода")) return Color.FromArgb(78, 143, 226);
-            if (name.Contains("ИИ") || name.Contains("Голос")) return Color.FromArgb(151, 110, 221);
-            if (name.StartsWith("Обнов")) return Color.FromArgb(76, 142, 220);
+            string n = (name ?? "").ToLowerInvariant();
+            if (n.StartsWith("общ")) return Color.FromArgb(255, 157, 52);
+            if (n.StartsWith("кот")) return Color.FromArgb(54, 194, 190);
+            if (n.StartsWith("погод")) return Color.FromArgb(78, 143, 226);
+            if (n.Contains("ии") || n.Contains("голос")) return Color.FromArgb(151, 110, 221);
+            if (n.Contains("сеть") || n.Contains("vpn")) return Color.FromArgb(64, 176, 205);
+            if (n.StartsWith("интег")) return Color.FromArgb(116, 126, 220);
+            if (n.StartsWith("обнов")) return Color.FromArgb(76, 142, 220);
             return Color.FromArgb(100, 119, 147);
         }
         static string TabGlyph(string name)
         {
-            if (name.StartsWith("Вид")) return "◈";
-            if (name.StartsWith("Котик")) return "●";
-            if (name.StartsWith("Погода")) return "☁";
-            if (name.Contains("ИИ") || name.Contains("Голос")) return "✦";
-            if (name.StartsWith("Обнов")) return "↻";
+            string n = (name ?? "").ToLowerInvariant();
+            if (n.StartsWith("общ")) return "●";
+            if (n.StartsWith("кот")) return "♢";
+            if (n.StartsWith("погод")) return "☁";
+            if (n.Contains("сеть") || n.Contains("vpn")) return "⌁";
+            if (n.Contains("ии") || n.Contains("голос")) return "✦";
+            if (n.StartsWith("интег")) return "◇";
+            if (n.StartsWith("обнов")) return "↻";
+            if (n.StartsWith("о прилож")) return "i";
             return "•";
         }
 
