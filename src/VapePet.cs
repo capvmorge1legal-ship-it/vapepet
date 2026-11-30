@@ -32,7 +32,7 @@ public partial class VapePet : Form
 
     class Cat
     {
-        public float X, Y, TX, Speed = 1.4f; public float Z, TZ; public bool ZMove; public int View = 1; public int LandT, TurnT, LastDir = 1, LastView = 1;
+        public float WalkVelocity; public float X, Y, TX, Speed = 1.4f; public float Z, TZ; public bool ZMove; public int View = 1; public int LandT, TurnT, LastDir = 1, LastView = 1;
         public int Dir = 1, Id, Phase, T, PuffT, BlinkT;
         public bool Walking, Sitting, Swimming, Vape, Jumping, Hidden, Boss, Stiff, Impatient;
         public Color IrisC = Color.FromArgb(120, 190, 80); public bool Stripes; public float ItemRot;
