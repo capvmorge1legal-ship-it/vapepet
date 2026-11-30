@@ -114,8 +114,11 @@ partial class VapePet
                     using (StreamReader sr = new StreamReader(rs))
                     {
                         byte[] raw = Convert.FromBase64String(sr.ReadToEnd().Trim());
-                        using (MemoryStream ms = new MemoryStream(raw))
-                        using (Image src = Image.FromStream(ms))
+                        if (raw.Length < 16) return null;
+                        bool jpeg = raw[0] == 0xFF && raw[1] == 0xD8;
+                        if (jpeg && !(raw[raw.Length - 2] == 0xFF && raw[raw.Length - 1] == 0xD9)) return null;
+                        using (MemoryStream ms = new MemoryStream(raw, false))
+                        using (Image src = Image.FromStream(ms, true, true))
                             return new Bitmap(src);
                     }
                 }
