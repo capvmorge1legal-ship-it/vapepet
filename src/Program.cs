@@ -31,7 +31,11 @@ static class VapePetProgram
         if (args != null && args.Length > 0 && string.Equals(args[0], "--ui-preview", StringComparison.OrdinalIgnoreCase))
         {
             string path = args.Length > 1 ? args[1] : Path.Combine(Environment.CurrentDirectory, "ui-preview.png");
-            Environment.ExitCode = VapePet.RenderSettingsPreview(path);
+            int a = VapePet.RenderSettingsPreview(path);
+            string dir = Path.GetDirectoryName(path) ?? Environment.CurrentDirectory;
+            string widgets = Path.Combine(dir, "widgets-preview.png");
+            int b = VapePet.RenderWidgetsPreview(widgets);
+            Environment.ExitCode = a != 0 ? a : b;
             return;
         }
         VapePet.Start();
