@@ -350,10 +350,11 @@ partial class VapePet
                 if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
                 else if (id == "info")
                 {
-                    if (downClient.Y < 40) p.BigOpen();
+                    int ly = (int)(downClient.Y * baseSize.Height / (float)Height);
+                    if (ly < 40) p.BigOpen();
                     else
                     {
-                        int idx = (downClient.Y - 42) / 30;
+                        int idx = (ly - 42) / 30;
                         List<PRow> rows = p.PanelRows();
                         if (idx >= 0 && idx < rows.Count && rows[idx].Click != null) try { rows[idx].Click(); } catch { }
                     }
