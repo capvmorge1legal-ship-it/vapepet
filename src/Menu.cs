@@ -269,6 +269,9 @@ partial class VapePet
         ToolStripMenuItem fr = Take("Пугливость") as ToolStripMenuItem;
         if (fr != null) { fr.Image = Badge("!", Color.FromArgb(230, 90, 90)); sets.DropDownItems.Add(fr); }
 
+        ToolStripMenuItem wxg = new ToolStripMenuItem("Погода", Badge("☀", Color.FromArgb(230, 170, 40)), delegate (object o, EventArgs e) { wxShow = !wxShow; ((ToolStripMenuItem)o).Checked = wxShow; SaveSettings(); SyncFloatingVisibility(); if (wxShow && !wxOk) FetchWeather(); });
+        wxg.Checked = wxShow; MakeToggle(wxg); sets.DropDownItems.Add(wxg);
+
         ToolStripMenuItem pnl = new ToolStripMenuItem("Сеть и курсы", Badge("▦", Color.FromArgb(90, 150, 240)), delegate (object o, EventArgs e) { panelShow = !panelShow; ((ToolStripMenuItem)o).Checked = panelShow; SaveSettings(); SyncFloatingVisibility(); });
         pnl.Checked = panelShow; MakeToggle(pnl); sets.DropDownItems.Add(pnl);
 
