@@ -398,11 +398,16 @@ partial class VapePet
     Func<bool> RWalk(float x) { return RWalkTo(delegate { return x; }); }
     Func<bool> RWalkTo(Func<float> fx)
     {
+        float velocity = 0;
+        int direction = 0;
         return delegate
         {
             float x = fx();
             float lo, hi; SurfRange(out lo, out hi); x = Math.Max(lo, Math.Min(hi, x));
-            float d = x - rx, sp = U(1.25f);
+            float d = x - rx;
+            int sign = Math.Sign(d);
+            if (sign != direction) { velocity = 0; direction = sign; }
+            float sp = EaseWalkStep(Math.Abs(d), U(1.25f), ref velocity);
             if (Math.Abs(d) <= sp) { rx = x; rc.Walking = false; return true; }
             rc.Dir = Math.Sign(d); rx += Math.Sign(d) * sp; rc.Walking = true; rc.View = 1;
             return false;
