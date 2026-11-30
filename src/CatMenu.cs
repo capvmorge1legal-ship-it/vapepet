@@ -198,17 +198,17 @@ partial class VapePet
         {
             switch (r.Kind)
             {
-                case 1: return S(11);
-                case 2: return S(r.Hint == "#found" ? 26 : 27);
-                case 3: return S(25);
-                case 4: return S(38);
-                default: return S(36);
+                case 1: return S(12);
+                case 2: return S(r.Hint == "#found" ? 28 : 30);
+                case 3: return S(28);
+                case 4: return S(44);
+                default: return S(42);
             }
         }
 
         void Layout2()
         {
-            int w = S(250);
+            int w = S(IsRoot ? 350 : 286);
             foreach (Row r in rows)
             {
                 if (r.Kind == 0)
@@ -221,10 +221,10 @@ partial class VapePet
                     w = Math.Max(w, S(12 + 30 + 10) + tw + extra + S(46));
                 }
                 else if (r.Kind == 3) w = Math.Max(w, S(42) + TextRenderer.MeasureText(Clean(r.Item.Text), fLabel).Width + S(16));
-                else if (r.Kind == 4) w = Math.Max(w, S(320));
+                else if (r.Kind == 4) w = Math.Max(w, S(IsRoot ? 350 : 320));
                 else if (r.Kind == 2) w = Math.Max(w, S(30) + TextRenderer.MeasureText(HeadText(r), fHead).Width);
             }
-            w = Math.Min(w, S(560));
+            w = Math.Min(w, S(IsRoot ? 390 : 520));
             int y = S(7);
             foreach (Row r in rows) { int h = RowH(r); r.R = new Rectangle(S(5), y, w - S(10), h); y += h; }
             Size = new Size(w, y + S(7));
@@ -489,12 +489,15 @@ partial class VapePet
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Bg1, Bg2, 90f)) g.FillRectangle(b, ClientRectangle);
-            // street-art accents
-            using (Pen sh = new Pen(Color.FromArgb(170, MenuTeal), S(1.2f))) { sh.StartCap = sh.EndCap = LineCap.Round; g.DrawLine(sh, S(12), 1, Width - S(12), 1); g.DrawLine(sh, S(18), S(8), S(82), S(3)); }
-            using (Pen og = new Pen(Color.FromArgb(175, MenuAc), S(1.4f))) { og.StartCap = og.EndCap = LineCap.Round; g.DrawArc(og, Width - S(86), -S(11), S(72), S(34), 10, 125); }
-            using (SolidBrush dot = new SolidBrush(Color.FromArgb(85, MenuAc))) { g.FillEllipse(dot, Width - S(32), S(8), S(5), S(5)); g.FillEllipse(dot, Width - S(23), S(13), S(3), S(3)); }
-            if (!roundedByDwm) using (GraphicsPath gp = RoundRect(0.5f, 0.5f, Width - 1.5f, Height - 1.5f, S(9))) using (Pen pen = new Pen(Edge, 1)) g.DrawPath(pen, gp);
+            using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Color.FromArgb(28, 34, 48), Color.FromArgb(17, 22, 33), 90f)) g.FillRectangle(b, ClientRectangle);
+            // reference-style dual neon edge, restrained rather than glowing everywhere
+            using (GraphicsPath frame = RoundRect(S(1), S(1), Width - S(2), Height - S(2), S(13)))
+            {
+                using (Pen edge = new Pen(Color.FromArgb(100, 88, 101, 124), S(1))) g.DrawPath(edge, frame);
+            }
+            using (Pen cyan = new Pen(Color.FromArgb(205, MenuTeal), S(1.4f))) { cyan.StartCap = cyan.EndCap = LineCap.Round; g.DrawLine(cyan, S(14), S(2), Width / 2 - S(4), S(2)); g.DrawLine(cyan, S(2), Height - S(58), S(2), Height - S(18)); }
+            using (Pen orange = new Pen(Color.FromArgb(205, MenuAc), S(1.4f))) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawLine(orange, Width / 2 + S(4), S(2), Width - S(14), S(2)); g.DrawLine(orange, Width - S(2), S(18), Width - S(2), S(62)); }
+            using (SolidBrush spray = new SolidBrush(Color.FromArgb(60, MenuTeal))) { g.FillEllipse(spray, Width - S(42), S(12), S(4), S(4)); g.FillEllipse(spray, Width - S(30), S(18), S(3), S(3)); }
             for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hover || (Child != null && childOf != null && rows[i].Item == childOf && rows[i].Hint == null));
         }
 
@@ -539,10 +542,10 @@ partial class VapePet
             }
             bool toggle = r.Item.Tag is string && (string)r.Item.Tag == "toggle";
             int x = R.X + S(12);
-            Rectangle ico = new Rectangle(x, R.Y + (R.Height - S(22)) / 2, S(22), S(22));
+            Rectangle ico = new Rectangle(x, R.Y + (R.Height - S(24)) / 2, S(24), S(24));
             if (r.Item.Image != null) DrawIcon(g, r.Item.Image, toggle ? new Rectangle(ico.X - S(3), ico.Y - S(3), S(28), S(28)) : ico);
             else if (mi != null && mi.Checked) DrawCheck(g, ico);
-            x += S(32);
+            x += S(36);
             Color tc = !en ? Color.FromArgb(110, 116, 136) : hot ? HiText : TextC;
             int right = R.Right - S(12);
             if (r.Hint == null && HasSub(r.Item))
