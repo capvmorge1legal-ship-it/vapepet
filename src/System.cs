@@ -65,7 +65,7 @@ partial class VapePet
     }
 
     // ================= обновления с GitHub =================
-    public const string AppVersion = "3.3.1";
+    public const string AppVersion = "3.3.2";
     const string UpdateRepo = "capvmorge1legal-ship-it/vapepet";
     bool autoUpdate = true, updBusy, updSaid; string savedVer = "";
     const int UpdEvery = 30 * 60 * 60 * 6;      // раз в 6 часов (30 кадров в секунду)
@@ -86,6 +86,52 @@ partial class VapePet
 
     static bool RunningAsExe { get { return !Path.GetFileName(Application.ExecutablePath).StartsWith("powershell", StringComparison.OrdinalIgnoreCase); } }
 
+    static string GitHubReleaseJson()
+    {
+        string url = "https://api.github.com/repos/" + UpdateRepo + "/releases/latest";
+        try { return HttpT(url, 15000, Encoding.UTF8); }
+        catch (Exception webError)
+        {
+            string jsonFile = Path.Combine(Path.GetTempPath(), "VapePet-release-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                System.Diagnostics.ProcessStartInfo ci = new System.Diagnostics.ProcessStartInfo("curl.exe");
+                ci.UseShellExecute = false;
+                ci.CreateNoWindow = true;
+                ci.ArgumentList.Add("-fsSL");
+                ci.ArgumentList.Add("--retry");
+                ci.ArgumentList.Add("3");
+                ci.ArgumentList.Add("--connect-timeout");
+                ci.ArgumentList.Add("15");
+                ci.ArgumentList.Add("--max-time");
+                ci.ArgumentList.Add("90");
+                ci.ArgumentList.Add("-A");
+                ci.ArgumentList.Add("VapePet/" + AppVersion);
+                ci.ArgumentList.Add("-H");
+                ci.ArgumentList.Add("Accept: application/vnd.github+json");
+                ci.ArgumentList.Add("-o");
+                ci.ArgumentList.Add(jsonFile);
+                ci.ArgumentList.Add(url);
+                using (System.Diagnostics.Process cp = System.Diagnostics.Process.Start(ci))
+                {
+                    if (!cp.WaitForExit(100000) || cp.ExitCode != 0 || !File.Exists(jsonFile))
+                        throw new Exception("curl не получил ответ GitHub");
+                }
+                string json = File.ReadAllText(jsonFile, Encoding.UTF8);
+                if (json.Length < 100) throw new Exception("GitHub вернул пустой ответ");
+                return json;
+            }
+            catch (Exception curlError)
+            {
+                throw new Exception("GitHub недоступен: " + webError.Message + "; " + curlError.Message, curlError);
+            }
+            finally
+            {
+                try { if (File.Exists(jsonFile)) File.Delete(jsonFile); } catch { }
+            }
+        }
+    }
+
     void CheckUpdate(bool manual)
     {
         if (updBusy) return;
@@ -97,7 +143,7 @@ partial class VapePet
             string err = null, newVer = null, file = null;
             try
             {
-                string j = HttpT("https://api.github.com/repos/" + UpdateRepo + "/releases/latest", 15000, Encoding.UTF8);
+                string j = GitHubReleaseJson();
                 Match mv = Regex.Match(j, "\"tag_name\"\\s*:\\s*\"v?([0-9][0-9.]*)\"");
                 Match mu = Regex.Match(j, "\"browser_download_url\"\\s*:\\s*\"([^\"]*/VapePet\\.exe)\"");
                 if (mv.Success && mu.Success && new Version(mv.Groups[1].Value) > new Version(AppVersion))
