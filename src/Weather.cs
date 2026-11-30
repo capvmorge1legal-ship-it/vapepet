@@ -596,10 +596,10 @@ partial class VapePet
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, W(3.5f)))
         {
             float n = NightK();
-            Color top = n > 0.5f ? Color.FromArgb(215, 40, 46, 70) : Color.FromArgb(215, 70, 130, 210);
-            Color bot = n > 0.5f ? Color.FromArgb(215, 25, 28, 45) : Color.FromArgb(215, 40, 90, 170);
+            Color top = n > 0.5f ? Color.FromArgb(232, 27, 34, 52) : Color.FromArgb(232, 35, 66, 104);
+            Color bot = n > 0.5f ? Color.FromArgb(232, 15, 20, 32) : Color.FromArgb(232, 22, 38, 62);
             using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), top, bot, 90f)) g.FillPath(b, p);
-            using (Pen pp = new Pen(Color.FromArgb(120, 255, 255, 255), Math.Max(1, W(0.25f)))) g.DrawPath(pp, p);
+            using (Pen pp = new Pen(Color.FromArgb(185, 72, 196, 214), Math.Max(1, W(0.25f)))) g.DrawPath(pp, p);
         }
         TextRenderingHint th = g.TextRenderingHint;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
