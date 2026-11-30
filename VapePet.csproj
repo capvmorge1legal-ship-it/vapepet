@@ -27,8 +27,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="bin/**;obj/**;dist/**" />
-    <EmbeddedResource Include="assets\ui\banner.b64" LogicalName="VapePet.UI.banner.b64" />
-    <EmbeddedResource Include="assets\ui\mascot.b64" LogicalName="VapePet.UI.mascot.b64" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
