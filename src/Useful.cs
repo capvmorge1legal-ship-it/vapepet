@@ -462,6 +462,8 @@ partial class VapePet
         if (dlWatch && usefulTick % 15 == 7) ScanDownloads();
         if (dlDoneT > 0) dlDoneT--;
         AlarmStep();
+        MediaTick();
+        WidgetsTick();
         if (usefulTick % (30 * 600) == 300) CheckDisk();
     }
 
@@ -1098,8 +1100,8 @@ partial class VapePet
         using (GraphicsPath p = RoundRect(card.X, card.Y, card.Width, card.Height, W(3.2f)))
         {
             using (LinearGradientBrush b = new LinearGradientBrush(card,
-                Color.FromArgb(202, 36, 43, 59), Color.FromArgb(190, 17, 22, 34), 90f)) g.FillPath(b, p);
-            using (Pen pen = new Pen(Color.FromArgb(145, 190, 210, 238), Math.Max(1f, W(0.28f)))) g.DrawPath(pen, p);
+                Color.FromArgb(224, 25, 33, 49), Color.FromArgb(218, 13, 18, 28), 90f)) g.FillPath(b, p);
+            using (Pen pen = new Pen(Color.FromArgb(180, 42, 198, 205), Math.Max(1f, W(0.28f)))) g.DrawPath(pen, p);
             RectangleF shine = new RectangleF(card.X + W(1), card.Y + W(0.7f), card.Width - W(2), W(0.35f));
             using (GraphicsPath sp = RoundRect(shine.X, shine.Y, shine.Width, shine.Height, W(0.2f)))
             using (SolidBrush sb = new SolidBrush(Color.FromArgb(105, 255, 255, 255))) g.FillPath(sb, sp);
@@ -1112,12 +1114,12 @@ partial class VapePet
         using (StringFormat sf = (StringFormat)StringFormat.GenericTypographic.Clone())
         {
             sf.LineAlignment = StringAlignment.Center; sf.Trimming = StringTrimming.EllipsisCharacter; sf.FormatFlags = StringFormatFlags.NoWrap;
-            Paw(g, x + pad + W(2.2f), y + W(3.3f), W(1.5f), Color.FromArgb(150, 200, 255));
+            Paw(g, x + pad + W(2.2f), y + W(3.3f), W(1.5f), MenuAc);
             g.DrawString("VapePet", hf, hb, new PointF(x + pad + W(4.4f), y + W(1.4f)));
             RectangleF ob = new RectangleF(x + w - pad - W(27), y + W(0.9f), W(26), W(4.6f));
             using (GraphicsPath op = RoundRect(ob.X, ob.Y, ob.Width, ob.Height, ob.Height / 2))
             {
-                using (LinearGradientBrush lb = new LinearGradientBrush(ob, Color.FromArgb(230, 90, 150, 255), Color.FromArgb(230, 50, 100, 220), 90f)) g.FillPath(lb, op);
+                using (LinearGradientBrush lb = new LinearGradientBrush(ob, Color.FromArgb(245, 255, 176, 72), Color.FromArgb(245, 238, 117, 38), 90f)) g.FillPath(lb, op);
                 using (Pen opn = new Pen(Color.FromArgb(160, 255, 255, 255), 1f)) g.DrawPath(opn, op);
             }
             using (StringFormat oc = new StringFormat()) { oc.Alignment = StringAlignment.Center; oc.LineAlignment = StringAlignment.Center; g.DrawString("Открыть ▸", hf, Brushes.White, ob, oc); }
@@ -1130,8 +1132,8 @@ partial class VapePet
                 RectangleF rr = new RectangleF(x + pad, y + head + pad + i * rh, w - pad * 2, rh - W(0.55f));
                 using (GraphicsPath rp = RoundRect(rr.X, rr.Y, rr.Width, rr.Height, W(1.8f)))
                 {
-                    using (SolidBrush rb = new SolidBrush(Color.FromArgb(42, 230, 239, 255))) g.FillPath(rb, rp);
-                    using (Pen rpen = new Pen(Color.FromArgb(35, 235, 242, 255), 1f)) g.DrawPath(rpen, rp);
+                    using (LinearGradientBrush rb = new LinearGradientBrush(rr, Color.FromArgb(62, 42, 56, 77), Color.FromArgb(48, 24, 33, 48), 90f)) g.FillPath(rb, rp);
+                    using (Pen rpen = new Pen(Color.FromArgb(66, 74, 96, 122), 1f)) g.DrawPath(rpen, rp);
                 }
                 float tx = rr.X + W(2.1f);
                 if (r.Dot != Color.Empty)

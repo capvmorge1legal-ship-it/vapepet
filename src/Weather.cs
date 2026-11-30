@@ -66,6 +66,13 @@ partial class VapePet
                 if (k == "bigseen") bigSeen = val == "1";
                 if (k == "ms_token") { msToken = Unseal(val.Trim()); if (val.Length > 0 && !val.StartsWith("dpapi:")) keysPlain = true; }
                 if (k == "panel") panelShow = val != "0";
+                if (k == "floating_widgets") floatingWidgets = val != "0";
+                if (k == "music_widget") musicWidgetShow = val != "0";
+                if (k == "quick_widget") quickWidgetShow = val != "0";
+                if (k == "widget_weather") weatherWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_quick") quickWidgetPos = ParseWidgetPoint(val);
                 if (k == "autoupd") autoUpdate = val != "0";
                 if (k == "hidefs") hideInFullscreen = val != "0";
                 if (k == "monitor") petMonitor = val;
@@ -100,7 +107,14 @@ partial class VapePet
                 "lat=" + wxLat.ToString(CultureInfo.InvariantCulture), "lon=" + wxLon.ToString(CultureInfo.InvariantCulture),
                 "weather=" + (wxShow ? "1" : "0"), "roam=" + (interfacePlay ? "1" : "0"), "party=" + partyDay, "fright=" + frightLevel, "dl=" + (dlWatch ? "1" : "0"), "notes=" + (dodgeNotes ? "1" : "0"), "money=" + money, "ai_format=" + aiFormat, "ai_url=" + aiUrl, "ai_model=" + aiModel, "ai_key=" + Seal(aiKey), "ai_voice=" + (aiVoice ? "1" : "0"), "voice_clone=" + (cloneVoice ? "1" : "0"), "voice_dir=" + voiceDir
             });
-            sl.Add("panel=" + (panelShow ? "1" : "0")); sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
+            sl.Add("panel=" + (panelShow ? "1" : "0"));
+            sl.Add("floating_widgets=" + (floatingWidgets ? "1" : "0"));
+            sl.Add("music_widget=" + (musicWidgetShow ? "1" : "0"));
+            sl.Add("quick_widget=" + (quickWidgetShow ? "1" : "0"));
+            sl.Add("widget_weather=" + WidgetPoint(weatherWidgetPos));
+            sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
+            sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
+            sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos)); sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
             sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + AppVersion);
             sl.Add("links=1");
             foreach (string[] l in links) sl.Add("link=" + l[0].Replace("|", "/") + "|" + l[1]);
@@ -108,6 +122,19 @@ partial class VapePet
         }
         catch { }
     }
+
+    static Point ParseWidgetPoint(string value)
+    {
+        try
+        {
+            string[] p = value.Split(',');
+            int x, y;
+            if (p.Length == 2 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y)) return new Point(x, y);
+        }
+        catch { }
+        return Point.Empty;
+    }
+    static string WidgetPoint(Point p) { return p.X + "," + p.Y; }
 
     static string Http(string url)
     {
@@ -596,10 +623,10 @@ partial class VapePet
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, W(3.5f)))
         {
             float n = NightK();
-            Color top = n > 0.5f ? Color.FromArgb(215, 40, 46, 70) : Color.FromArgb(215, 70, 130, 210);
-            Color bot = n > 0.5f ? Color.FromArgb(215, 25, 28, 45) : Color.FromArgb(215, 40, 90, 170);
+            Color top = n > 0.5f ? Color.FromArgb(232, 27, 34, 52) : Color.FromArgb(232, 35, 66, 104);
+            Color bot = n > 0.5f ? Color.FromArgb(232, 15, 20, 32) : Color.FromArgb(232, 22, 38, 62);
             using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), top, bot, 90f)) g.FillPath(b, p);
-            using (Pen pp = new Pen(Color.FromArgb(120, 255, 255, 255), Math.Max(1, W(0.25f)))) g.DrawPath(pp, p);
+            using (Pen pp = new Pen(Color.FromArgb(185, 72, 196, 214), Math.Max(1, W(0.25f)))) g.DrawPath(pp, p);
         }
         TextRenderingHint th = g.TextRenderingHint;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;

@@ -51,7 +51,8 @@ partial class VapePet
     }
 
     // ================= удобное меню: меньше пунктов, понятные группы, тумблеры =================
-    static readonly Color MenuBg = Color.FromArgb(30, 32, 42), MenuHi = Color.FromArgb(58, 48, 40), MenuAc = Color.FromArgb(255, 158, 64);
+    static readonly Color MenuBg = Color.FromArgb(19, 24, 36), MenuHi = Color.FromArgb(58, 43, 31), MenuAc = Color.FromArgb(255, 157, 52);
+    static readonly Color MenuTeal = Color.FromArgb(35, 205, 200), MenuLine = Color.FromArgb(61, 76, 101);
 
     // значок: цветной скруглённый квадратик с белым символом
     static Bitmap Badge(string glyph, Color c)
@@ -272,6 +273,14 @@ partial class VapePet
         sets.DropDownItems.Add(ai);
         ToolStripMenuItem pnl = new ToolStripMenuItem("Панель: интернет, курс, таймеры", null, delegate (object o, EventArgs e) { panelShow = !panelShow; ((ToolStripMenuItem)o).Checked = panelShow; SaveSettings(); });
         pnl.Checked = panelShow; MakeToggle(pnl); sets.DropDownItems.Add(pnl);
+        ToolStripMenuItem musw = new ToolStripMenuItem("Виджет музыки", Badge("♫", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { musicWidgetShow = !musicWidgetShow; ((ToolStripMenuItem)o).Checked = musicWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
+        musw.Checked = musicWidgetShow; MakeToggle(musw); sets.DropDownItems.Add(musw);
+        ToolStripMenuItem qw = new ToolStripMenuItem("Быстрые действия", Badge("⚡", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { quickWidgetShow = !quickWidgetShow; ((ToolStripMenuItem)o).Checked = quickWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
+        qw.Checked = quickWidgetShow; MakeToggle(qw); sets.DropDownItems.Add(qw);
+        ToolStripMenuItem floatw = new ToolStripMenuItem("Свободно перемещаемые виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
+        floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
+        sets.DropDownItems.Add(new ToolStripMenuItem("Показать все виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ShowAllWidgets(); }));
+        sets.DropDownItems.Add(new ToolStripMenuItem("Сбросить расположение виджетов", Badge("⌂", Color.FromArgb(110, 118, 140)), delegate { ResetWidgetLayout(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", null, delegate { MsTokenDialog(); }));
         sets.DropDownItems.Add(MenuHeader("Котик сам"));
         PutToggle(sets, "Играть с окнами и часами", "Гуляет по экрану, играет с окнами");

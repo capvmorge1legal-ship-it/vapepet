@@ -179,28 +179,28 @@ partial class VapePet
     }
 
     // ---------- рисование ----------
-    static readonly Color Txt = Color.FromArgb(250, 252, 255), TxtDim = Color.FromArgb(215, 225, 235, 250);
+    static readonly Color Txt = Color.FromArgb(248, 250, 252), TxtDim = Color.FromArgb(210, 166, 184, 207);
 
     void Glass(Graphics g, RectangleF r, float rad, bool hover)
     {
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, rad))
         {
-            using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(hover ? 70 : 38, 255, 255, 255), Color.FromArgb(hover ? 34 : 12, 255, 255, 255), 90f)) g.FillPath(b, p);
-            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), Color.FromArgb(hover ? 230 : 170, 255, 255, 255), Color.FromArgb(40, 255, 255, 255), 90f))
+            using (LinearGradientBrush b = new LinearGradientBrush(r, hover ? Color.FromArgb(88, 42, 58, 79) : Color.FromArgb(66, 31, 42, 59), Color.FromArgb(42, 15, 22, 34), 90f)) g.FillPath(b, p);
+            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), hover ? Color.FromArgb(230, 255, 157, 52) : Color.FromArgb(180, 35, 205, 200), Color.FromArgb(45, 72, 91, 118), 90f))
             using (Pen pen = new Pen(eb, B(1))) g.DrawPath(pen, p);
         }
         // блик-изгиб сверху, как у жидкого стекла
         RectangleF hl = new RectangleF(r.X + rad * 0.6f, r.Y + B(1.2f), r.Width - rad * 1.2f, Math.Min(r.Height * 0.38f, B(16)));
         using (GraphicsPath hp = RoundRect(hl.X, hl.Y, hl.Width, hl.Height, hl.Height / 2))
-        using (LinearGradientBrush hb = new LinearGradientBrush(new RectangleF(hl.X, hl.Y - 1, hl.Width, hl.Height + 2), Color.FromArgb(38, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f)) g.FillPath(hb, hp);
+        using (LinearGradientBrush hb = new LinearGradientBrush(new RectangleF(hl.X, hl.Y - 1, hl.Width, hl.Height + 2), Color.FromArgb(32, 35, 205, 200), Color.FromArgb(0, 35, 205, 200), 90f)) g.FillPath(hb, hp);
     }
 
     void Pill(Graphics g, RectangleF r, Color c1, Color c2, string text, Font f, bool hover, string glyph)
     {
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, r.Height / 2))
         {
-            using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(hover ? 230 : 175, hover ? ControlPaint.Light(c1, 0.25f) : c1), Color.FromArgb(hover ? 230 : 175, hover ? ControlPaint.Light(c2, 0.25f) : c2), 90f)) g.FillPath(b, p);
-            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), Color.FromArgb(200, 255, 255, 255), Color.FromArgb(40, 255, 255, 255), 90f))
+            using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(hover ? 245 : 220, hover ? ControlPaint.Light(c1, 0.18f) : c1), Color.FromArgb(hover ? 235 : 205, c2), 90f)) g.FillPath(b, p);
+            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), Color.FromArgb(210, 255, 190, 110), Color.FromArgb(60, 35, 205, 200), 90f))
             using (Pen pen = new Pen(eb, B(0.9f))) g.DrawPath(pen, p);
         }
         using (StringFormat sf = new StringFormat()) { sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center; STr(g, (glyph != null ? glyph + " " : "") + text, f, Brushes.White, r, sf); }
@@ -226,12 +226,12 @@ partial class VapePet
             // матовое стекло: размытое то, что под панелью, + тонировка + белая дымка сверху
             bool blur = bigBlur != null;
             if (blur) { GraphicsState st = g.Save(); g.SetClip(p); g.DrawImageUnscaled(bigBlur, 0, 0); g.Restore(st); }
-            using (LinearGradientBrush b = new LinearGradientBrush(all, Color.FromArgb(blur ? 150 : 215, 24, 34, 58), Color.FromArgb(blur ? 172 : 228, 14, 20, 38), 90f)) g.FillPath(b, p);
-            using (LinearGradientBrush w = new LinearGradientBrush(all, Color.FromArgb(46, 255, 255, 255), Color.FromArgb(6, 255, 255, 255), 90f)) g.FillPath(w, p);
-            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(all, 1, 1), Color.FromArgb(235, 255, 255, 255), Color.FromArgb(60, 255, 255, 255), 90f))
+            using (LinearGradientBrush b = new LinearGradientBrush(all, Color.FromArgb(blur ? 205 : 238, 24, 32, 47), Color.FromArgb(blur ? 220 : 246, 10, 15, 24), 90f)) g.FillPath(b, p);
+            using (LinearGradientBrush w = new LinearGradientBrush(all, Color.FromArgb(28, 35, 205, 200), Color.FromArgb(3, 255, 157, 52), 25f)) g.FillPath(w, p);
+            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(all, 1, 1), Color.FromArgb(225, 35, 205, 200), Color.FromArgb(160, 255, 157, 52), 15f))
             using (Pen pen = new Pen(eb, B(1.3f))) g.DrawPath(pen, p);
             using (GraphicsPath ip = RoundRect(all.X + B(1.5f), all.Y + B(1.5f), all.Width - B(3), all.Height - B(3), B(18.5f)))
-            using (Pen inner = new Pen(Color.FromArgb(45, 255, 255, 255), 1f)) g.DrawPath(inner, ip);
+            using (Pen inner = new Pen(Color.FromArgb(55, 91, 113, 143), 1f)) g.DrawPath(inner, ip);
         }
         using (Font fTitle = new Font("Segoe UI Semibold", B(15), FontStyle.Bold, GraphicsUnit.Pixel))
         using (Font fBig = new Font("Segoe UI Semibold", B(13), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -247,10 +247,10 @@ partial class VapePet
             RectangleF hdr = new RectangleF(x0, y, cw, B(42)); Glass(g, hdr, B(12), false);
             RectangleF logo = new RectangleF(hdr.X + B(7), hdr.Y + B(6), B(30), B(30));
             using (GraphicsPath lp = RoundRect(logo.X, logo.Y, logo.Width, logo.Height, B(8)))
-            using (LinearGradientBrush lb = new LinearGradientBrush(logo, Color.FromArgb(120, 190, 255), Color.FromArgb(50, 110, 230), 90f)) g.FillPath(lb, lp);
+            using (LinearGradientBrush lb = new LinearGradientBrush(logo, Color.FromArgb(255, 178, 72), Color.FromArgb(230, 103, 35), 90f)) g.FillPath(lb, lp);
             Paw(g, logo.X + logo.Width / 2, logo.Y + logo.Height / 2 + B(1), B(11), Color.White);
             STr(g, "VapePet", fTitle, tx, hdr.X + B(44), hdr.Y + B(4));
-            STr(g, "Твой цифровой друг ♥", fS, dim, hdr.X + B(45), hdr.Y + B(23));
+            STr(g, "URBAN DESKTOP PET  //  street mode", fS, dim, hdr.X + B(45), hdr.Y + B(23));
             string[] hb = { "—", "☰", "✕" };
             Action[] ha = { delegate { BigClose(); }, delegate { OpenMenuPath(); }, delegate { BigClose(); } };
             for (int i = 0; i < 3; i++)
@@ -261,6 +261,9 @@ partial class VapePet
                 using (Pen cp = new Pen(Color.FromArgb(160, 255, 255, 255), B(1))) g.DrawEllipse(cp, br);
                 using (StringFormat sf = new StringFormat()) { sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center; STr(g, hb[i], fB, Brushes.White, br, sf); }
             }
+            // graffiti strokes under the header
+            using (Pen tp = new Pen(Color.FromArgb(170, 35, 205, 200), B(2.2f))) { tp.StartCap = tp.EndCap = LineCap.Round; g.DrawLine(tp, hdr.X + B(14), hdr.Bottom - B(3), hdr.X + B(115), hdr.Bottom - B(10)); }
+            using (Pen op = new Pen(Color.FromArgb(170, 255, 157, 52), B(1.8f))) { op.StartCap = op.EndCap = LineCap.Round; g.DrawArc(op, hdr.Right - B(95), hdr.Y - B(7), B(80), B(32), 15, 120); }
             y = hdr.Bottom + B(6);
 
             // --- погода

@@ -185,11 +185,11 @@ partial class VapePet
         {
             g.Clear(Color.Transparent);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (on) { DrawWeatherWidget(g); DrawHud(g); } else panelHits.Clear();
+            if (on && !floatingWidgets) { DrawWeatherWidget(g); DrawHud(g); } else panelHits.Clear();
         }
         RectangleF r = RectangleF.Empty;
-        if (on && WxVisible) r = WidgetRect();
-        if (on && !panelCardRect.IsEmpty) r = r.IsEmpty ? panelCardRect : RectangleF.Union(r, panelCardRect);
+        if (on && !floatingWidgets && WxVisible) r = WidgetRect();
+        if (on && !floatingWidgets && !panelCardRect.IsEmpty) r = r.IsEmpty ? panelCardRect : RectangleF.Union(r, panelCardRect);
         Rectangle ri = Rectangle.Round(RectangleF.Inflate(r, 3, 3));
         ri.Intersect(new Rectangle(0, 0, Width, Height));
         hudRect = ri;
@@ -698,10 +698,11 @@ partial class VapePet
         Color pantsC = (o == 3) ? c1 : (o == 6 ? c1 : c2);
         bool walking = (c.Walking || c.ZMove) && !c.Jumping && !c.Stiff && !low && !c.Lying;
         int emo = c.AngryT > 0 ? 2 : (c.SweatT > 0 || c.Shake > 0 ? 3 : (c.HappyT > 0 || (c == me && musicT > 0) ? 1 : 0));
-        float ph = (tick + c.Id * 10) * 0.42f;
+        float visualTick = tick - 1f + motionAlpha;
+        float ph = (visualTick + c.Id * 10) * 0.42f;
         float sw = walking ? (float)Math.Sin(ph) : 0;
-        float bob = walking ? Math.Abs((float)Math.Sin(ph)) * 3f : (float)Math.Sin(tick * 0.07f + c.Id) * 0.8f + 0.8f;
-        float tw = (float)Math.Sin((tick + c.Id * 37) * (walking ? 0.2f : (c.HappyT > 0 ? 0.32f : 0.075f))) * (c.AngryT > 0 ? 1.6f : 1f) + (walking ? 0.4f : 0);
+        float bob = walking ? Math.Abs((float)Math.Sin(ph)) * 3f : (float)Math.Sin(visualTick * 0.07f + c.Id) * 0.8f + 0.8f;
+        float tw = (float)Math.Sin((visualTick + c.Id * 37) * (walking ? 0.2f : (c.HappyT > 0 ? 0.32f : 0.075f))) * (c.AngryT > 0 ? 1.6f : 1f) + (walking ? 0.4f : 0);
         bool blink = c.PuffT > 55 || (c.BlinkT > 0 && (c.BlinkT <= 6 ? true : (c.BlinkT > 13 || (c.BlinkT > 6 && c.BlinkT <= 9))));
         bool umb = WantsUmbrella(c), hold = c.Hold != ' ';
         Color armC = HasSleeves(o) ? c1 : fur, armD = Dark(armC, 0.84f);
@@ -713,7 +714,7 @@ partial class VapePet
         float sx = 1, sy = 1;
         if (!c.Lying)
         {
-            float br = (float)Math.Sin(tick * 0.085f + c.Id);
+            float br = (float)Math.Sin(visualTick * 0.085f + c.Id);
             if (!walking && !c.Jumping) { sy += 0.018f * br; sx -= 0.012f * br; }
             if (walking) { float contact = 1 - Math.Abs((float)Math.Sin(ph)); sy -= 0.05f * contact; sx += 0.04f * contact; }
             if (c.Jumping) { float jt = Math.Min(1f, c.JT / (float)Math.Max(1, c.JDur)); float st2 = Math.Abs((float)Math.Cos(Math.PI * jt)); sy += 0.11f * st2; sx -= 0.07f * st2; }
@@ -725,10 +726,10 @@ partial class VapePet
         g.ScaleTransform(sx, sy);
         float headY = walking ? (float)Math.Sin(ph * 2 - 1.3f) * 2.2f : 0;
         float headR = c.Lying || low ? 0 : (walking ? (float)Math.Sin(ph) * 2.6f
-            : (c.HappyT > 0 ? (float)Math.Sin(tick * 0.28f) * 8f
-            : (c.AngryT > 0 ? (float)Math.Sin(tick * 0.9f) * 3f
-            : (c.Shake > 0 || c.SweatT > 0 ? (float)Math.Sin(tick * 1.7f) * 2.5f
-            : (float)Math.Sin((tick + c.Id * 41) * 0.022f) * 3.5f))));
+            : (c.HappyT > 0 ? (float)Math.Sin(visualTick * 0.28f) * 8f
+            : (c.AngryT > 0 ? (float)Math.Sin(visualTick * 0.9f) * 3f
+            : (c.Shake > 0 || c.SweatT > 0 ? (float)Math.Sin(visualTick * 1.7f) * 2.5f
+            : (float)Math.Sin((visualTick + c.Id * 41) * 0.022f) * 3.5f))));
         if (view == 2) headR *= 0.5f;
         g.ScaleTransform(NK, NK);
         using (Pen pen = new Pen(ink, 3.3f))

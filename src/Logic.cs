@@ -144,9 +144,18 @@ partial class VapePet
         if (houstonPending) { houstonPending = false; Say("Хьюстон, у нас проблемы... нет интернета", me.X, CatTop(me) - U(1), 'U'); }
     }
 
+    // Short acceleration ramp and distance-aware braking, in legacy simulation units.
+    static float EaseWalkStep(float distance, float maximum, ref float speed)
+    {
+        float acceleration = maximum / 5f;
+        float braking = (float)Math.Sqrt(2f * acceleration * distance);
+        speed = Math.Min(maximum, Math.Min(braking, speed + acceleration));
+        return Math.Min(distance, Math.Max(maximum * 0.2f, speed));
+    }
     float meStillX; int meStillT, meIdleT, stillLogCool;
     void UpdateCat(Cat c)
     {
+        if (!c.Walking || c.Jumping) c.WalkVelocity = 0;
         if (c.Jumping)
         {
             c.JT++;
@@ -160,8 +169,16 @@ partial class VapePet
         {
             if (c.Speed < 0.3f) c.Speed = 1f;   // скорость обнулилась — иначе вечный шаг на месте
             float d = c.TX - c.X;
-            float sp = c.Speed * u / 2.2f;
-            if (Math.Abs(d) <= sp) { c.X = c.TX; c.Walking = false; }
+            float maximum = c.Speed * u / 2.2f;
+            float sp = maximum;
+            // Scripted scenes keep their existing timing.
+            if (c == me && mode == 0 && pendingMode < 0 && !dragging)
+            {
+                if (Math.Sign(d) != c.Dir) c.WalkVelocity = 0;
+                sp = EaseWalkStep(Math.Abs(d), maximum, ref c.WalkVelocity);
+            }
+            else c.WalkVelocity = 0;
+            if (Math.Abs(d) <= sp) { c.X = c.TX; c.Walking = false; c.WalkVelocity = 0; }
             else { c.Z += (c.TZ - c.Z) * Math.Min(1f, sp / Math.Abs(d)); c.X += Math.Sign(d) * sp; c.Dir = Math.Sign(d); }
         }
         // сторож: «идёт», но с места не сдвинулся (кто-то держит X) — пусть стоит
