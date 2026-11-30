@@ -6,9 +6,9 @@ using System.Windows.Forms;
 
 partial class VapePet
 {
-    FloatingWidget weatherFloat, infoFloat, musicFloat;
-    public bool floatingWidgets = true, musicWidgetShow = true;
-    public Point weatherWidgetPos = Point.Empty, infoWidgetPos = Point.Empty, musicWidgetPos = Point.Empty;
+    FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat;
+    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = true;
+    public Point weatherWidgetPos = Point.Empty, infoWidgetPos = Point.Empty, musicWidgetPos = Point.Empty, quickWidgetPos = Point.Empty;
     int widgetsTick;
 
     void EnsureFloatingWidgets()
@@ -20,6 +20,8 @@ partial class VapePet
             infoFloat = NewWidget("info", new Size(330, 202), infoWidgetPos, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
         if (musicFloat == null || musicFloat.IsDisposed)
             musicFloat = NewWidget("music", new Size(330, 132), musicWidgetPos, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
+        if (quickFloat == null || quickFloat.IsDisposed)
+            quickFloat = NewWidget("quick", new Size(330, 170), quickWidgetPos, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
         SyncFloatingVisibility();
     }
 
@@ -27,13 +29,14 @@ partial class VapePet
     {
         Rectangle wa = PetScreen.WorkingArea;
         Point pos = saved == Point.Empty
-            ? new Point(wa.Right - size.Width - 24, wa.Top + 24 + (id == "info" ? 126 : id == "music" ? 344 : 0))
+            ? new Point(wa.Right - size.Width - 24, wa.Top + 24 + (id == "info" ? 126 : id == "music" ? 344 : id == "quick" ? 490 : 0))
             : saved;
         FloatingWidget w = new FloatingWidget(this, id, size, pos, draw, hide);
         w.MovedByUser = delegate (Point p) {
             if (id == "weather") weatherWidgetPos = p;
             else if (id == "info") infoWidgetPos = p;
-            else musicWidgetPos = p;
+            else if (id == "music") musicWidgetPos = p;
+            else quickWidgetPos = p;
             SaveSettings();
         };
         return w;
@@ -45,6 +48,7 @@ partial class VapePet
         SetWidgetVisible(weatherFloat, wxShow);
         SetWidgetVisible(infoFloat, panelShow);
         SetWidgetVisible(musicFloat, musicWidgetShow && mediaSession != null);
+        SetWidgetVisible(quickFloat, quickWidgetShow);
     }
 
     static void SetWidgetVisible(Form f, bool on)
@@ -56,7 +60,7 @@ partial class VapePet
 
     void HideFloatingWidgets()
     {
-        foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat })
+        foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat })
             try { if (f != null && !f.IsDisposed) f.Hide(); } catch { }
     }
 
@@ -65,7 +69,7 @@ partial class VapePet
         if (++widgetsTick < 15) return;
         widgetsTick = 0;
         EnsureFloatingWidgets();
-        foreach (FloatingWidget w in new FloatingWidget[] { weatherFloat, infoFloat, musicFloat })
+        foreach (FloatingWidget w in new FloatingWidget[] { weatherFloat, infoFloat, musicFloat, quickFloat })
             try { if (w != null && !w.IsDisposed && w.Visible) w.Invalidate(); } catch { }
     }
 
@@ -191,6 +195,7 @@ partial class VapePet
                 if (e.X >= 229 && e.X < 273) { p.MediaToggle(); return; }
                 if (e.X >= 273 && e.X < 312) { p.MediaNext(); return; }
             }
+            if (id == "quick" && e.Y >= 45) { p.QuickActionClick(e.Location); return; }
             dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location; Capture = true;
         }
         protected override void OnMouseMove(MouseEventArgs e)
