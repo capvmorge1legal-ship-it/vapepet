@@ -11,6 +11,7 @@ partial class VapePet
     public Point weatherWidgetPos = Point.Empty, infoWidgetPos = Point.Empty, musicWidgetPos = Point.Empty, quickWidgetPos = Point.Empty;
     public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
     int widgetsTick;
+    bool uiPreviewData;
 
     void EnsureFloatingWidgets()
     {
@@ -204,10 +205,20 @@ partial class VapePet
         }
     }
 
+    List<PRow> PreviewPanelRows()
+    {
+        return new List<PRow> {
+            new PRow { Text = "VPN · Финляндия, Хельсинки", Dot = Color.FromArgb(84, 220, 112) },
+            new PRow { Text = "Интернет: 46 Мбит/с", Dot = Color.FromArgb(84, 220, 112) },
+            new PRow { Text = "↓ 6,1 Мбит/с    ↑ 4,5 Мбит/с", Dot = Color.Empty },
+            new PRow { Text = "$ 82,27      € 90,29", Dot = Color.Empty }
+        };
+    }
+
     void DrawInfoFloat(Graphics g, Rectangle r)
     {
         DrawWidgetShell(g, r, "VapePet", Color.FromArgb(76, 205, 218));
-        List<PRow> rows = PanelRows();
+        List<PRow> rows = uiPreviewData ? PreviewPanelRows() : PanelRows();
         float y = 45;
         using (Font f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
         {
@@ -349,6 +360,46 @@ partial class VapePet
                 g.DrawArc(pen,cx-7,cy-6,14,10,205,240);
                 g.DrawLine(pen,cx+6,cy-2,cx+7,cy-7); g.DrawLine(pen,cx+6,cy-2,cx+2,cy-3);
             }
+        }
+    }
+
+    public static int RenderWidgetsPreview(string path)
+    {
+        try
+        {
+            Application.SetHighDpiMode(HighDpiMode.SystemAware);
+            Application.EnableVisualStyles();
+            using (VapePet p = new VapePet(96f))
+            {
+                p.uiPreviewData = true;
+                p.wxOk = true; p.wxErr = null; p.wxCity = "Егорьевск"; p.wxTemp = -6; p.wxFeels = -10; p.wxWind = 3; p.wxCode = 3;
+                p.mediaSource = "YandexMusic"; p.mediaTitle = "Lo-Fi Vibes"; p.mediaArtist = "Яндекс Музыка";
+                p.mediaPlaying = true; p.mediaPosition = TimeSpan.FromSeconds(102); p.mediaDuration = TimeSpan.FromSeconds(250);
+
+                using (Bitmap bmp = new Bitmap(700, 470, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (LinearGradientBrush bg = new LinearGradientBrush(new Rectangle(0,0,bmp.Width,bmp.Height), Color.FromArgb(20,25,36), Color.FromArgb(10,14,22), 90f)) g.FillRectangle(bg,0,0,bmp.Width,bmp.Height);
+
+                    Action<int,int,int,int,Action<Graphics,Rectangle>> drawAt = delegate(int x,int y,int w,int h,Action<Graphics,Rectangle> draw) {
+                        GraphicsState st = g.Save(); g.TranslateTransform(x,y); draw(g,new Rectangle(0,0,w,h)); g.Restore(st);
+                    };
+                    drawAt(20,20,320,150,p.DrawWeatherFloat);
+                    drawAt(20,190,320,205,p.DrawInfoFloat);
+                    drawAt(380,20,280,220,p.DrawQuickFloat);
+                    drawAt(380,260,280,150,p.DrawMusicFloat);
+
+                    string dir = Path.GetDirectoryName(path); if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+            return File.Exists(path) ? 0 : 3;
+        }
+        catch (Exception ex)
+        {
+            try { File.WriteAllText(path + ".error.txt", ex.ToString()); } catch { }
+            return 1;
         }
     }
 
