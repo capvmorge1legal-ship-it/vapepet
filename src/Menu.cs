@@ -275,6 +275,8 @@ partial class VapePet
         pnl.Checked = panelShow; MakeToggle(pnl); sets.DropDownItems.Add(pnl);
         ToolStripMenuItem musw = new ToolStripMenuItem("Виджет музыки", Badge("♫", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { musicWidgetShow = !musicWidgetShow; ((ToolStripMenuItem)o).Checked = musicWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
         musw.Checked = musicWidgetShow; MakeToggle(musw); sets.DropDownItems.Add(musw);
+        ToolStripMenuItem qw = new ToolStripMenuItem("Быстрые действия", Badge("⚡", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { quickWidgetShow = !quickWidgetShow; ((ToolStripMenuItem)o).Checked = quickWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
+        qw.Checked = quickWidgetShow; MakeToggle(qw); sets.DropDownItems.Add(qw);
         ToolStripMenuItem floatw = new ToolStripMenuItem("Свободно перемещаемые виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
         floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
         sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", null, delegate { MsTokenDialog(); }));
