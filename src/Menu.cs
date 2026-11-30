@@ -279,6 +279,8 @@ partial class VapePet
         qw.Checked = quickWidgetShow; MakeToggle(qw); sets.DropDownItems.Add(qw);
         ToolStripMenuItem floatw = new ToolStripMenuItem("Свободно перемещаемые виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
         floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
+        sets.DropDownItems.Add(new ToolStripMenuItem("Показать все виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ShowAllWidgets(); }));
+        sets.DropDownItems.Add(new ToolStripMenuItem("Сбросить расположение виджетов", Badge("⌂", Color.FromArgb(110, 118, 140)), delegate { ResetWidgetLayout(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", null, delegate { MsTokenDialog(); }));
         sets.DropDownItems.Add(MenuHeader("Котик сам"));
         PutToggle(sets, "Играть с окнами и часами", "Гуляет по экрану, играет с окнами");
