@@ -164,7 +164,7 @@ partial class VapePet
     class FloatingWidget : Form
     {
         readonly VapePet p; readonly string id; readonly Action<Graphics, Rectangle> draw; readonly Action hide;
-        bool dragging; Point downMouse, downWindow;
+        bool dragging, moved; Point downMouse, downWindow, downClient;
         public Action<Point> MovedByUser;
 
         public FloatingWidget(VapePet owner, string widgetId, Size size, Point pos, Action<Graphics, Rectangle> painter, Action hideAction)
@@ -174,7 +174,6 @@ partial class VapePet
             StartPosition = FormStartPosition.Manual; Size = size; Location = ClampToScreens(pos, size);
             BackColor = Color.FromArgb(15, 20, 31);
             Region = new Region(RoundRect(0, 0, Width, Height, 18));
-            MouseDown += Down; MouseMove += MoveIt; MouseUp += Up;
         }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); draw(e.Graphics, ClientRectangle); }
@@ -189,25 +188,37 @@ partial class VapePet
                 if (e.X >= 229 && e.X < 273) { p.MediaToggle(); return; }
                 if (e.X >= 273 && e.X < 312) { p.MediaNext(); return; }
             }
-            dragging = true; downMouse = Cursor.Position; downWindow = Location; Capture = true;
+            dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location; Capture = true;
         }
-        void Down(object o, MouseEventArgs e) { }
-        void MoveIt(object o, MouseEventArgs e) { }
-        void Up(object o, MouseEventArgs e) { }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
             if (!dragging) return;
             Point cur = Cursor.Position;
-            Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);
+            if (Math.Abs(cur.X - downMouse.X) > 3 || Math.Abs(cur.Y - downMouse.Y) > 3) moved = true;
+            if (moved) Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
             if (!dragging) return;
             dragging = false; Capture = false;
+            if (!moved)
+            {
+                if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
+                else if (id == "info")
+                {
+                    if (downClient.Y < 40) p.BigOpen();
+                    else
+                    {
+                        int idx = (downClient.Y - 47) / 35;
+                        List<PRow> rows = p.PanelRows();
+                        if (idx >= 0 && idx < rows.Count && rows[idx].Click != null) try { rows[idx].Click(); } catch { }
+                    }
+                }
+            }
             Location = ClampToScreens(Location, Size);
-            if (MovedByUser != null) MovedByUser(Location);
+            if (moved && MovedByUser != null) MovedByUser(Location);
         }
         static Point ClampToScreens(Point p, Size s)
         {
