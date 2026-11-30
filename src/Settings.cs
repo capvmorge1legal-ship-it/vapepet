@@ -59,8 +59,8 @@ partial class VapePet
             StartPosition = FormStartPosition.CenterScreen; TopMost = true; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None;
             BackColor = Bg; KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-            fText = new Font("Segoe UI", 10.5f); fHead = new Font("Segoe UI", 8f, FontStyle.Bold); fTitle = new Font("Segoe UI Semibold", 15f);
-            fSmall = new Font("Segoe UI", 9f); fTab = new Font("Segoe UI", 10.5f);
+            fText = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI Semibold", S(11), FontStyle.Bold, GraphicsUnit.Pixel); fTitle = new Font("Segoe UI Semibold", S(22), FontStyle.Bold, GraphicsUnit.Pixel);
+            fSmall = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel); fTab = new Font("Segoe UI Semibold", S(13), FontStyle.Regular, GraphicsUnit.Pixel);
             ClientSize = new Size(S(820), S(570));
             refreshT.Interval = 800; refreshT.Tick += delegate { Rebuild(); };
             KeyDown += delegate (object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
@@ -182,15 +182,15 @@ partial class VapePet
         static string Clean(string t) { return (t ?? "").Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&"); }
 
         // ---------- раскладка ----------
-        int SideW { get { return S(200); } }
+        int SideW { get { return S(196); } }
 
         void Layout2()
         {
-            int y = S(70);
-            for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(10), y, SideW - S(20), S(40)); y += S(44); }
+            int y = S(76);
+            for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(10), y, SideW - S(20), S(42)); y += S(46); }
             if (cur >= tabs.Count) return;
             int x0 = SideW + S(28), w = ClientSize.Width - x0 - S(28);
-            y = S(136);
+            y = S(100);
             foreach (SRow r in tabs[cur].Rows)
             {
                 int h;
@@ -275,37 +275,46 @@ partial class VapePet
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(Bg);
             // боковая панель
             using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, SideW, ClientSize.Height), Color.FromArgb(22, 30, 45), Side, 90f)) g.FillRectangle(b, 0, 0, SideW, ClientSize.Height);
             using (Pen pen = new Pen(Color.FromArgb(90, 35, 205, 200))) g.DrawLine(pen, SideW, 0, SideW, ClientSize.Height);
-            // urban header: paw + graffiti strokes + crown
-            Paw(g, S(30), S(34), S(9), MenuAc);
-            using (Pen teal = new Pen(Color.FromArgb(180, 35, 205, 200), S(2.2f))) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, S(18), S(57), S(72), S(48)); g.DrawLine(teal, S(25), S(63), S(92), S(55)); }
-            using (Pen orange = new Pen(Color.FromArgb(210, 255, 157, 52), S(1.8f))) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, S(45), S(43), S(70), S(28), 205, 115); }
-            TextRenderer.DrawText(g, "VapePet", fTitle, new Point(S(46), S(18)), TextC, TextFormatFlags.NoPrefix);
-            using (Font crown = new Font("Segoe UI Symbol", S(11), FontStyle.Bold, GraphicsUnit.Pixel))
-            using (SolidBrush cb = new SolidBrush(MenuAc)) g.DrawString("♛", crown, cb, S(117), S(10));
+            // compact brand block
+            Paw(g, S(27), S(34), S(8), MenuAc);
+            TextRenderer.DrawText(g, "VapePet", fTitle, new Point(S(45), S(21)), TextC, TextFormatFlags.NoPrefix);
+            using (GraphicsPath brand = RoundRect(S(16), S(61), S(58), S(3), S(1.5f)))
+            using (SolidBrush bb = new SolidBrush(Color.FromArgb(220, 35, 205, 200))) g.FillPath(bb, brand);
+            using (GraphicsPath brand2 = RoundRect(S(78), S(61), S(34), S(3), S(1.5f)))
+            using (SolidBrush bb2 = new SolidBrush(Color.FromArgb(220, 255, 157, 52))) g.FillPath(bb2, brand2);
             for (int i = 0; i < tabs.Count; i++)
             {
                 STab t = tabs[i]; bool on = i == cur, hot = i == hoverTab;
                 if (on || hot)
-                    using (GraphicsPath gp = RoundRect(t.R.X, t.R.Y, t.R.Width, t.R.Height, S(8)))
-                    using (LinearGradientBrush b = new LinearGradientBrush(t.R, on ? Color.FromArgb(92, 58, 32) : Color.FromArgb(34, 43, 60), on ? Color.FromArgb(62, 43, 34) : Color.FromArgb(28, 35, 50), 0f)) g.FillPath(b, gp);
-                if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(10), S(3), t.R.Height - S(20), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
-                TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(16), t.R.Y, t.R.Width - S(20), t.R.Height), on ? Color.FromArgb(255, 216, 176) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                    using (GraphicsPath gp = RoundRect(t.R.X, t.R.Y, t.R.Width, t.R.Height, S(10)))
+                    {
+                        using (SolidBrush b = new SolidBrush(on ? Color.FromArgb(71, 49, 36) : Color.FromArgb(31, 41, 57))) g.FillPath(b, gp);
+                        using (Pen ep = new Pen(on ? Color.FromArgb(100, 255, 157, 52) : Color.FromArgb(55, 70, 91), 1f)) g.DrawPath(ep, gp);
+                    }
+                Color ta = TabAccent(t.Name);
+                Rectangle ir = new Rectangle(t.R.X + S(10), t.R.Y + S(8), S(26), S(26));
+                using (GraphicsPath ip = RoundRect(ir.X, ir.Y, ir.Width, ir.Height, S(7)))
+                using (SolidBrush ib = new SolidBrush(Color.FromArgb(on ? 225 : 150, ta))) g.FillPath(ib, ip);
+                using (Font fi = new Font("Segoe UI Symbol", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
+                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                using (SolidBrush wb = new SolidBrush(Color.White)) g.DrawString(TabGlyph(t.Name), fi, wb, ir, sf);
+                if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(8), S(3), t.R.Height - S(16), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
+                TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(44), t.R.Y, t.R.Width - S(50), t.R.Height), on ? Color.FromArgb(255, 224, 190) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
-            // mascot peeking from the sidebar
-            DrawSidebarCat(g, S(98), ClientSize.Height - S(76));
-            TextRenderer.DrawText(g, "версия " + AppVersion, fSmall, new Rectangle(S(20), ClientSize.Height - S(34), SideW - S(30), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            using (Pen foot = new Pen(Color.FromArgb(45, 60, 80), 1f)) g.DrawLine(foot, S(16), ClientSize.Height - S(46), SideW - S(16), ClientSize.Height - S(46));
+            TextRenderer.DrawText(g, "VapePet  " + AppVersion, fSmall, new Rectangle(S(20), ClientSize.Height - S(34), SideW - S(30), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
             if (cur >= tabs.Count) return;
 
-            // graffiti mural header
+            // compact urban header, integrated with the page
             int x0 = SideW + S(28);
             g.SetClip(new Rectangle(SideW + 1, 0, ClientSize.Width - SideW - 1, ClientSize.Height));
             g.TranslateTransform(0, -scroll);
-            DrawMural(g, x0 - S(8), S(14), ClientSize.Width - x0 - S(10), S(102), tabs[cur].Name);
-            TextRenderer.DrawText(g, tabs[cur].Name, fTitle, new Point(x0 - S(2), S(116)), TextC, TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsTranslateTransform | TextFormatFlags.PreserveGraphicsClipping);
+            DrawMural(g, x0 - S(4), S(14), ClientSize.Width - x0 - S(16), S(70), tabs[cur].Name);
             List<SRow> rows = tabs[cur].Rows;
             for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hoverRow);
             g.ResetTransform(); g.ResetClip();
@@ -326,8 +335,8 @@ partial class VapePet
             }
             using (GraphicsPath gp = RoundRect(R.X, R.Y, R.Width, R.Height, S(10)))
             {
-                using (LinearGradientBrush b = new LinearGradientBrush(R, hot && r.Kind != 2 ? Color.FromArgb(39, 50, 70) : Card, Color.FromArgb(22, 29, 43), 90f)) g.FillPath(b, gp);
-                using (Pen pen = new Pen(hot ? Color.FromArgb(110, 35, 205, 200) : Color.FromArgb(57, 74, 98))) g.DrawPath(pen, gp);
+                using (LinearGradientBrush b = new LinearGradientBrush(R, hot && r.Kind != 2 ? Color.FromArgb(37, 48, 66) : Color.FromArgb(29, 37, 53), Color.FromArgb(24, 31, 45), 90f)) g.FillPath(b, gp);
+                using (Pen pen = new Pen(hot ? Color.FromArgb(100, 54, 194, 190) : Color.FromArgb(51, 66, 87))) g.DrawPath(pen, gp);
             }
             int ix = R.X + S(16);
             if (r.Item != null && r.Item.Image != null && r.Kind != 1)
@@ -371,25 +380,42 @@ partial class VapePet
         static void DrawMural(Graphics g, int x, int y, int w, int h, string section)
         {
             Rectangle R = new Rectangle(x, y, w, h);
-            using (GraphicsPath p = RoundRect(R.X, R.Y, R.Width, R.Height, 16))
-            using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(37, 50, 68), Color.FromArgb(17, 23, 35), 0f))
+            using (GraphicsPath p = RoundRect(R.X, R.Y, R.Width, R.Height, 14))
             {
-                g.FillPath(b, p);
-                using (Pen edge = new Pen(Color.FromArgb(95, 35, 205, 200), 1.2f)) g.DrawPath(edge, p);
+                using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(31, 41, 58), Color.FromArgb(22, 28, 41), 0f)) g.FillPath(b, p);
+                using (Pen edge = new Pen(Color.FromArgb(62, 78, 101), 1f)) g.DrawPath(edge, p);
             }
-            using (Pen teal = new Pen(Color.FromArgb(180, 35, 205, 200), 5f)) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, x + 18, y + 70, x + 170, y + 27); g.DrawLine(teal, x + 45, y + 88, x + 215, y + 52); }
-            using (Pen orange = new Pen(Color.FromArgb(180, 255, 157, 52), 4f)) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, x + 205, y + 15, 130, 70, 185, 130); }
-            using (Font graffiti = new Font("Arial Black", 30f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (Font small = new Font("Segoe UI Semibold", 11f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (SolidBrush wb = new SolidBrush(Color.FromArgb(245, 244, 238)))
-            using (SolidBrush ob = new SolidBrush(MenuAc))
+            using (GraphicsPath ac = RoundRect(x + 16, y + 11, 48, 4, 2))
+            using (SolidBrush ab = new SolidBrush(MenuAc)) g.FillPath(ab, ac);
+            using (Pen teal = new Pen(Color.FromArgb(145, 35, 205, 200), 2.4f)) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, x + w - 112, y + 18, x + w - 35, y + 10); }
+            using (Pen orange = new Pen(Color.FromArgb(135, 255, 157, 52), 2f)) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, x + w - 88, y + 25, 62, 24, 10, 120); }
+            using (Font title = new Font("Segoe UI Semibold", 22f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font meta = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush wb = new SolidBrush(Color.FromArgb(246, 248, 251)))
+            using (SolidBrush db = new SolidBrush(Color.FromArgb(152, 168, 190)))
             {
-                g.DrawString("VapePet", graffiti, wb, x + 24, y + 14);
-                g.DrawString("// " + section.ToUpperInvariant(), small, ob, x + 28, y + 58);
+                g.DrawString(section, title, wb, x + 16, y + 23);
+                g.DrawString("VapePet  /  настройки", meta, db, x + 17, y + 50);
             }
-            // simple crown and spray dots
-            using (Pen c = new Pen(MenuAc, 3f)) { c.LineJoin = LineJoin.Round; g.DrawLines(c, new PointF[] { new PointF(x + 132, y + 16), new PointF(x + 142, y + 4), new PointF(x + 151, y + 18), new PointF(x + 162, y + 5), new PointF(x + 171, y + 19) }); }
-            using (SolidBrush d = new SolidBrush(Color.FromArgb(100, MenuAc))) { g.FillEllipse(d, x + w - 54, y + 18, 8, 8); g.FillEllipse(d, x + w - 38, y + 34, 5, 5); g.FillEllipse(d, x + w - 72, y + 45, 4, 4); }
+        }
+
+        static Color TabAccent(string name)
+        {
+            if (name.StartsWith("Вид")) return Color.FromArgb(255, 157, 52);
+            if (name.StartsWith("Котик")) return Color.FromArgb(54, 194, 190);
+            if (name.StartsWith("Погода")) return Color.FromArgb(78, 143, 226);
+            if (name.Contains("ИИ") || name.Contains("Голос")) return Color.FromArgb(151, 110, 221);
+            if (name.StartsWith("Обнов")) return Color.FromArgb(76, 142, 220);
+            return Color.FromArgb(100, 119, 147);
+        }
+        static string TabGlyph(string name)
+        {
+            if (name.StartsWith("Вид")) return "◈";
+            if (name.StartsWith("Котик")) return "●";
+            if (name.StartsWith("Погода")) return "☁";
+            if (name.Contains("ИИ") || name.Contains("Голос")) return "✦";
+            if (name.StartsWith("Обнов")) return "↻";
+            return "•";
         }
 
         static void DrawSidebarCat(Graphics g, float cx, float cy)
