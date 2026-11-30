@@ -30,9 +30,12 @@ partial class VapePet
     {
         Rectangle wa = PetScreen.WorkingArea;
         Size actualSize = savedSize.Width > 0 && savedSize.Height > 0 ? savedSize : baseSize;
-        Point pos = saved == Point.Empty
-            ? new Point(wa.Right - actualSize.Width - 18, wa.Top + 18 + (id == "info" ? 168 : id == "music" ? 388 : id == "quick" ? 554 : 0))
-            : saved;
+        Point pos;
+        if (saved != Point.Empty) pos = saved;
+        else if (id == "weather") pos = new Point(wa.Left + 24, wa.Top + 24);
+        else if (id == "info") pos = new Point(wa.Left + 24, wa.Top + 190);
+        else if (id == "quick") pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 24);
+        else pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 262);
         FloatingWidget w = new FloatingWidget(this, id, baseSize, actualSize, pos, draw, hide);
         w.MovedByUser = delegate (Point p) {
             if (id == "weather") weatherWidgetPos = p;
