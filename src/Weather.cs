@@ -92,6 +92,13 @@ partial class VapePet
                 if (k == "voice_clone") cloneVoice = val != "0";
                 if (k == "voice_dir" && val.Length > 0) voiceDir = val;
             }
+            if (savedVer == "3.3.0")
+            {
+                // 3.3.0 впервые включала все плавающие карточки и сохраняла старые крупные позиции.
+                // В 3.3.1 начинаем с аккуратной раскладки и не показываем quick actions без запроса.
+                quickWidgetShow = false;
+                weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = Point.Empty;
+            }
             if (aiKey.Length == 0 && aiFormat == "anthropic") { aiFormat = "openai"; aiUrl = GeminiUrl; aiModel = "gemini-3.8-flash"; }
         }
         catch { }
