@@ -61,7 +61,7 @@ partial class VapePet
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             fText = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI Semibold", S(11), FontStyle.Bold, GraphicsUnit.Pixel); fTitle = new Font("Segoe UI Semibold", S(22), FontStyle.Bold, GraphicsUnit.Pixel);
             fSmall = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel); fTab = new Font("Segoe UI Semibold", S(13), FontStyle.Regular, GraphicsUnit.Pixel);
-            ClientSize = new Size(S(820), S(570));
+            ClientSize = new Size(S(920), S(670));
             refreshT.Interval = 800; refreshT.Tick += delegate { Rebuild(); };
             KeyDown += delegate (object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
             Rebuild();
@@ -143,7 +143,18 @@ partial class VapePet
             if (IsHandleCreated) { Layout2(); Invalidate(); }
         }
 
-        static int Rank(STab t) { return t.Name == "Вид" ? 0 : t.Name == "Котик сам" ? 1 : t.Name == "Обновления" ? 9 : 5; }
+        static int Rank(STab t)
+        {
+            if (t.Name == "Общие") return 0;
+            if (t.Name == "Котик") return 1;
+            if (t.Name == "Погода") return 2;
+            if (t.Name == "Сеть и vpn" || t.Name == "Сеть и VPN") return 3;
+            if (t.Name == "Голос и ии" || t.Name == "Голос и ИИ") return 4;
+            if (t.Name == "Интеграции") return 5;
+            if (t.Name == "Обновления") return 6;
+            if (t.Name == "О приложении") return 7;
+            return 8;
+        }
 
         void AddItems(STab tab, ToolStripItemCollection list, string head)
         {
@@ -182,14 +193,81 @@ partial class VapePet
         static string Clean(string t) { return (t ?? "").Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&"); }
 
         // ---------- раскладка ----------
-        int SideW { get { return S(196); } }
+        int SideW { get { return S(220); } }
+        bool HomeTab { get { return cur < tabs.Count && tabs[cur].Name == "Общие"; } }
+
+        SRow RowStarts(string text)
+        {
+            if (cur >= tabs.Count) return null;
+            foreach (SRow r in tabs[cur].Rows) if ((r.Text ?? "").StartsWith(text, StringComparison.OrdinalIgnoreCase)) return r;
+            return null;
+        }
+
+        void LayoutHome(int x0, int w)
+        {
+            foreach (SRow r in tabs[cur].Rows) { r.R = Rectangle.Empty; r.ChoiceR.Clear(); }
+
+            int y1 = S(102), pad = S(18);
+            SRow size = RowStarts("Размер"), mon = RowStarts("Монитор"), corner = RowStarts("Угол"), fright = RowStarts("Пуглив");
+            SRow panel = RowStarts("Сеть и курсы"), weather = RowStarts("Погода"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), floats = RowStarts("Свободные");
+
+            if (size != null)
+            {
+                size.R = new Rectangle(x0 + pad, y1 + S(34), w - pad * 2, S(38));
+                int cx0 = x0 + S(155), avail = w - S(190);
+                int n = Math.Max(1, size.Choices.Count);
+                for (int i = 0; i < n; i++)
+                {
+                    int cx = cx0 + (n == 1 ? 0 : i * avail / (n - 1));
+                    size.ChoiceR.Add(new Rectangle(cx - S(18), y1 + S(30), S(36), S(42)));
+                }
+            }
+            if (mon != null)
+            {
+                mon.R = new Rectangle(x0 + pad, y1 + S(78), (int)(w * 0.60f), S(40));
+                int cx = mon.R.X + S(100);
+                foreach (ToolStripMenuItem c in mon.Choices)
+                {
+                    int cw = Math.Min(S(190), TextRenderer.MeasureText(Clean(c.Text), fSmall).Width + S(28));
+                    mon.ChoiceR.Add(new Rectangle(cx, mon.R.Y + S(5), cw, S(30))); cx += cw + S(6);
+                }
+            }
+            if (corner != null)
+            {
+                corner.R = new Rectangle(x0 + (int)(w * 0.63f), y1 + S(78), (int)(w * 0.34f) - pad, S(40));
+                int bw = S(52), bx = corner.R.Right - bw * 2 - S(8);
+                for (int i = 0; i < corner.Choices.Count; i++) corner.ChoiceR.Add(new Rectangle(bx + i * (bw + S(6)), corner.R.Y, bw, S(38)));
+            }
+
+            int y2 = y1 + S(138);
+            if (fright != null)
+            {
+                fright.R = new Rectangle(x0 + pad, y2 + S(38), w - pad * 2, S(38));
+                int n = Math.Max(1, fright.Choices.Count), bx = x0 + S(150), gap = S(6);
+                int bw = Math.Max(S(82), (w - S(175) - gap * (n - 1)) / n);
+                for (int i = 0; i < n; i++) fright.ChoiceR.Add(new Rectangle(bx + i * (bw + gap), y2 + S(34), bw, S(34)));
+            }
+
+            int y3 = y2 + S(126);
+            List<SRow> wr = new List<SRow>();
+            if (weather != null) wr.Add(weather); if (panel != null) wr.Add(panel); if (music != null) wr.Add(music); if (quick != null) wr.Add(quick); if (floats != null) wr.Add(floats);
+            for (int i = 0; i < wr.Count; i++)
+            {
+                int col = i % 4, row = i / 4;
+                wr[i].R = new Rectangle(x0 + pad + col * ((w - pad * 2) / 4), y3 + S(42) + row * S(38), (w - pad * 2) / 4 - S(6), S(30));
+            }
+
+            contentH = y3 + S(202);
+            scroll = 0;
+        }
 
         void Layout2()
         {
-            int y = S(76);
+            int y = S(78);
             for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(10), y, SideW - S(20), S(42)); y += S(46); }
             if (cur >= tabs.Count) return;
-            int x0 = SideW + S(28), w = ClientSize.Width - x0 - S(28);
+            int x0 = SideW + S(24), w = ClientSize.Width - x0 - S(24);
+            if (HomeTab) { LayoutHome(x0, w); return; }
             y = S(100);
             foreach (SRow r in tabs[cur].Rows)
             {
@@ -315,9 +393,132 @@ partial class VapePet
             g.SetClip(new Rectangle(SideW + 1, 0, ClientSize.Width - SideW - 1, ClientSize.Height));
             g.TranslateTransform(0, -scroll);
             DrawMural(g, x0 - S(4), S(14), ClientSize.Width - x0 - S(16), S(70), tabs[cur].Name);
-            List<SRow> rows = tabs[cur].Rows;
-            for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hoverRow);
+            if (HomeTab) DrawHome(g, x0, ClientSize.Width - x0 - S(24));
+            else
+            {
+                List<SRow> rows = tabs[cur].Rows;
+                for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hoverRow);
+            }
             g.ResetTransform(); g.ResetClip();
+        }
+
+        void DrawSectionCard(Graphics g, Rectangle r, string icon, string title, Color accent)
+        {
+            using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, S(12)))
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(31, 39, 55), Color.FromArgb(24, 30, 43), 90f)) g.FillPath(b, p);
+                using (Pen edge = new Pen(Color.FromArgb(70, 83, 104), 1f)) g.DrawPath(edge, p);
+            }
+            using (Font fi = new Font("Segoe UI Symbol", S(15), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font ft = new Font("Segoe UI Semibold", S(15), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (SolidBrush ab = new SolidBrush(accent))
+            using (SolidBrush wb = new SolidBrush(TextC))
+            {
+                g.DrawString(icon, fi, ab, r.X + S(14), r.Y + S(10));
+                g.DrawString(title, ft, wb, r.X + S(40), r.Y + S(10));
+            }
+        }
+
+        void DrawHome(Graphics g, int x0, int w)
+        {
+            int y1 = S(102);
+            Rectangle view = new Rectangle(x0, y1, w, S(128));
+            Rectangle behavior = new Rectangle(x0, y1 + S(138), w, S(116));
+            Rectangle widgets = new Rectangle(x0, y1 + S(264), w, S(104));
+            Rectangle styles = new Rectangle(x0, y1 + S(378), w, S(126));
+            DrawSectionCard(g, view, "▣", "Вид и интерфейс", MenuAc);
+            DrawSectionCard(g, behavior, "●", "Поведение", MenuAc);
+            DrawSectionCard(g, widgets, "▦", "Виджеты на рабочем столе", MenuAc);
+            DrawSectionCard(g, styles, "◉", "Стиль интерфейса", MenuAc);
+
+            SRow size = RowStarts("Размер"), mon = RowStarts("Монитор"), corner = RowStarts("Угол"), fright = RowStarts("Пуглив");
+            SRow weather = RowStarts("Погода"), panel = RowStarts("Сеть и курсы"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), floats = RowStarts("Свободные");
+
+            using (Font label = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (Font value = new Font("Segoe UI Semibold", S(12), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (SolidBrush wb = new SolidBrush(TextC))
+            using (SolidBrush db = new SolidBrush(DimC))
+            {
+                if (size != null)
+                {
+                    g.DrawString("Размер котика", label, wb, view.X + S(18), view.Y + S(45));
+                    int lx = view.X + S(155), rx = view.Right - S(42), cy = view.Y + S(56);
+                    using (Pen tr = new Pen(Color.FromArgb(86, 102, 126), S(3))) { tr.StartCap = tr.EndCap = LineCap.Round; g.DrawLine(tr, lx, cy, rx, cy); }
+                    int on = 0; for (int i = 0; i < size.Choices.Count; i++) if (size.Choices[i].Checked) on = i;
+                    int px = size.Choices.Count <= 1 ? lx : lx + on * (rx - lx) / (size.Choices.Count - 1);
+                    using (Pen fill = new Pen(MenuAc, S(3))) { fill.StartCap = fill.EndCap = LineCap.Round; g.DrawLine(fill, lx, cy, px, cy); }
+                    using (SolidBrush glow = new SolidBrush(Color.FromArgb(65, MenuAc))) g.FillEllipse(glow, px - S(12), cy - S(12), S(24), S(24));
+                    using (SolidBrush dot = new SolidBrush(MenuAc)) g.FillEllipse(dot, px - S(7), cy - S(7), S(14), S(14));
+                    string pct = on == 0 ? "80 %" : on == size.Choices.Count - 1 ? "120 %" : "100 %";
+                    g.DrawString(pct, value, wb, view.Right - S(72), view.Y + S(44));
+                }
+                if (mon != null)
+                {
+                    g.DrawString("Монитор", label, wb, view.X + S(18), view.Y + S(87));
+                    Rectangle box = new Rectangle(view.X + S(102), view.Y + S(79), S(280), S(32));
+                    using (GraphicsPath p = RoundRect(box.X, box.Y, box.Width, box.Height, S(8)))
+                    { using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 43, 60))) g.FillPath(b, p); using (Pen ep = new Pen(Color.FromArgb(80, 96, 119))) g.DrawPath(ep, p); }
+                    string mt = "Основной монитор";
+                    foreach (ToolStripMenuItem c in mon.Choices) if (c.Checked) { mt = Clean(c.Text); break; }
+                    g.DrawString(mt, label, wb, box.X + S(12), box.Y + S(8));
+                    g.DrawString("⌄", value, db, box.Right - S(22), box.Y + S(6));
+                }
+                if (corner != null)
+                {
+                    g.DrawString("Угол экрана", label, wb, view.Right - S(205), view.Y + S(87));
+                    for (int i = 0; i < corner.Choices.Count && i < corner.ChoiceR.Count; i++)
+                    {
+                        Rectangle c = corner.ChoiceR[i]; bool on = corner.Choices[i].Checked;
+                        using (GraphicsPath p = RoundRect(c.X, c.Y, c.Width, c.Height, S(8)))
+                        { using (SolidBrush b = new SolidBrush(on ? Color.FromArgb(104, 65, 36) : Color.FromArgb(35, 43, 59))) g.FillPath(b, p); using (Pen ep = new Pen(on ? MenuAc : Color.FromArgb(70, 84, 105))) g.DrawPath(ep, p); }
+                        using (Pen cp = new Pen(on ? MenuAc : Color.FromArgb(180, 190, 205), S(2))) { cp.StartCap = cp.EndCap = LineCap.Round; if (i == 0) { g.DrawLine(cp, c.X + S(15), c.Bottom - S(10), c.Right - S(12), c.Bottom - S(10)); g.DrawLine(cp, c.Right - S(12), c.Y + S(9), c.Right - S(12), c.Bottom - S(10)); } else { g.DrawLine(cp, c.X + S(12), c.Bottom - S(10), c.Right - S(15), c.Bottom - S(10)); g.DrawLine(cp, c.X + S(12), c.Y + S(9), c.X + S(12), c.Bottom - S(10)); } }
+                    }
+                }
+
+                if (fright != null)
+                {
+                    g.DrawString("Пугливость", label, wb, behavior.X + S(18), behavior.Y + S(48));
+                    for (int i = 0; i < fright.Choices.Count && i < fright.ChoiceR.Count; i++)
+                    {
+                        Rectangle c = fright.ChoiceR[i]; bool on = fright.Choices[i].Checked;
+                        using (GraphicsPath p = RoundRect(c.X, c.Y, c.Width, c.Height, c.Height / 2f))
+                        using (SolidBrush b = new SolidBrush(on ? MenuAc : Color.FromArgb(38, 47, 64))) g.FillPath(b, p);
+                        g.DrawString(Clean(fright.Choices[i].Text), label, on ? Brushes.Black : wb, c.X + S(12), c.Y + S(9));
+                    }
+                    g.DrawString("Остальные реакции и самостоятельность настраиваются во вкладке «Котик».", label, db, behavior.X + S(18), behavior.Y + S(84));
+                }
+
+                SRow[] ws = new SRow[] { weather, panel, music, quick, floats };
+                foreach (SRow rr in ws)
+                {
+                    if (rr == null || rr.R.IsEmpty) continue;
+                    bool on = rr.Item != null && rr.Item.Checked;
+                    Rectangle sq = new Rectangle(rr.R.X + S(2), rr.R.Y + S(3), S(22), S(22));
+                    using (GraphicsPath p = RoundRect(sq.X, sq.Y, sq.Width, sq.Height, S(5)))
+                    { using (SolidBrush b = new SolidBrush(on ? MenuAc : Color.FromArgb(43, 53, 70))) g.FillPath(b, p); using (Pen ep = new Pen(on ? MenuAc : Color.FromArgb(77, 91, 111))) g.DrawPath(ep, p); }
+                    if (on) { using (Pen ck = new Pen(Color.FromArgb(40, 28, 15), S(2))) { ck.StartCap = ck.EndCap = LineCap.Round; g.DrawLines(ck, new Point[] { new Point(sq.X + S(5), sq.Y + S(11)), new Point(sq.X + S(9), sq.Bottom - S(6)), new Point(sq.Right - S(5), sq.Y + S(6)) }); } }
+                    string wt = rr.Text;
+                    if (wt.StartsWith("Сеть и курсы")) wt = "Сеть и VPN";
+                    if (wt.StartsWith("Свободные")) wt = "Свободное размещение";
+                    g.DrawString(wt, label, wb, rr.R.X + S(31), rr.R.Y + S(7));
+                }
+
+                string[] stn = new string[] { "Урбан", "Тёмный", "Светлый", "Минимал", "Классика" };
+                for (int i = 0; i < stn.Length; i++)
+                {
+                    int gap = S(9), bw = (styles.Width - S(36) - gap * 4) / 5;
+                    Rectangle t = new Rectangle(styles.X + S(18) + i * (bw + gap), styles.Y + S(40), bw, S(52));
+                    using (GraphicsPath p = RoundRect(t.X, t.Y, t.Width, t.Height, S(9)))
+                    {
+                        Color c1 = i == 0 ? Color.FromArgb(45, 73, 91) : i == 1 ? Color.FromArgb(31, 38, 54) : i == 2 ? Color.FromArgb(218, 224, 232) : i == 3 ? Color.FromArgb(177, 188, 203) : Color.FromArgb(210, 207, 199);
+                        Color c2 = i == 0 ? Color.FromArgb(83, 45, 63) : ControlPaint.Dark(c1, 0.08f);
+                        using (LinearGradientBrush b = new LinearGradientBrush(t, c1, c2, 25f)) g.FillPath(b, p);
+                        using (Pen ep = new Pen(i == 0 ? MenuAc : Color.FromArgb(90, 103, 124), i == 0 ? S(2) : S(1))) g.DrawPath(ep, p);
+                    }
+                    if (i == 0) { using (Pen sp = new Pen(Color.FromArgb(190, 35, 205, 200), S(3))) { sp.StartCap = sp.EndCap = LineCap.Round; g.DrawLine(sp, t.X + S(8), t.Bottom - S(10), t.Right - S(12), t.Y + S(12)); } }
+                    SizeF ms = g.MeasureString(stn[i], label); g.DrawString(stn[i], label, i == 0 ? new SolidBrush(MenuAc) : wb, t.X + (t.Width - ms.Width) / 2, t.Bottom + S(6));
+                }
+            }
         }
 
         void DrawRow(Graphics g, SRow r, bool hot)
