@@ -251,49 +251,74 @@ partial class VapePet
         Put(tools, "Открыть чат", "✉", Color.FromArgb(80, 150, 230), "Чат с котиком");
         Put(tools, "Замолчать", "■", Color.FromArgb(150, 150, 170), "Замолчать");
 
-        // --- настройки
-        sets.DropDownItems.Add(MenuHeader("Вид"));
-        ToolStripMenuItem size = Take("Размер") as ToolStripMenuItem; if (size != null) { size.Image = Badge("⤢", Color.FromArgb(110, 118, 140)); sets.DropDownItems.Add(size); }
-        ToolStripMenuItem wx = Take("Погода") as ToolStripMenuItem; if (wx != null) { wx.Image = Badge("☀", Color.FromArgb(230, 170, 40)); sets.DropDownItems.Add(wx); }
-        if (wxShowItem != null) MakeToggle(wxShowItem);
+        // --- настройки: структура как в выбранном UI-референсе
+        sets.DropDownItems.Add(MenuHeader("Общие"));
+        ToolStripMenuItem size = Take("Размер") as ToolStripMenuItem;
+        if (size != null) { size.Image = Badge("⤢", Color.FromArgb(110, 118, 140)); sets.DropDownItems.Add(size); }
+
         ToolStripMenuItem mon = new ToolStripMenuItem("Монитор", Badge("▭", Color.FromArgb(80, 150, 230)));
         mon.DropDownOpening += delegate { FillMonitorMenu(mon); }; FillMonitorMenu(mon); sets.DropDownItems.Add(mon);
+
         ToolStripMenuItem corner = new ToolStripMenuItem("Угол экрана", Badge("◢", Color.FromArgb(150, 110, 226)));
         ToolStripMenuItem cr = new ToolStripMenuItem("Справа", null, delegate { SetPetPlace(petMonitor, false); });
         ToolStripMenuItem cl = new ToolStripMenuItem("Слева", null, delegate { SetPetPlace(petMonitor, true); });
         corner.DropDownItems.Add(cr); corner.DropDownItems.Add(cl);
         corner.DropDownOpening += delegate { cr.Checked = !petLeft; cl.Checked = petLeft; };
         cr.Checked = !petLeft; cl.Checked = petLeft; sets.DropDownItems.Add(corner);
-        ToolStripMenuItem fr = Take("Пугливость") as ToolStripMenuItem; if (fr != null) { fr.Image = Badge("!", Color.FromArgb(230, 90, 90)); sets.DropDownItems.Add(fr); }
-        ToolStripMenuItem ai = new ToolStripMenuItem("Голос и ИИ", Badge("✉", Color.FromArgb(80, 150, 230)));
+
+        ToolStripMenuItem fr = Take("Пугливость") as ToolStripMenuItem;
+        if (fr != null) { fr.Image = Badge("!", Color.FromArgb(230, 90, 90)); sets.DropDownItems.Add(fr); }
+
+        ToolStripMenuItem pnl = new ToolStripMenuItem("Сеть и курсы", Badge("▦", Color.FromArgb(90, 150, 240)), delegate (object o, EventArgs e) { panelShow = !panelShow; ((ToolStripMenuItem)o).Checked = panelShow; SaveSettings(); SyncFloatingVisibility(); });
+        pnl.Checked = panelShow; MakeToggle(pnl); sets.DropDownItems.Add(pnl);
+
+        ToolStripMenuItem musw = new ToolStripMenuItem("Музыка", Badge("♫", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { musicWidgetShow = !musicWidgetShow; ((ToolStripMenuItem)o).Checked = musicWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
+        musw.Checked = musicWidgetShow; MakeToggle(musw); sets.DropDownItems.Add(musw);
+
+        ToolStripMenuItem qw = new ToolStripMenuItem("Быстрые действия", Badge("⚡", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { quickWidgetShow = !quickWidgetShow; ((ToolStripMenuItem)o).Checked = quickWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
+        qw.Checked = quickWidgetShow; MakeToggle(qw); sets.DropDownItems.Add(qw);
+
+        ToolStripMenuItem floatw = new ToolStripMenuItem("Свободные виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
+        floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
+
+        sets.DropDownItems.Add(MenuHeader("Котик"));
+        PutToggle(sets, "Автопрогулки по экрану", "Гуляет по экрану, играет с окнами");
+        PutToggle(sets, "Следить за загрузками браузера", "Следит за загрузками");
+        PutToggle(sets, "Убегать от уведомлений", "Убегает от уведомлений");
+        ToolStripMenuItem hfs = new ToolStripMenuItem("Прячется в играх и фильмах", null, delegate (object o, EventArgs e) { hideInFullscreen = !hideInFullscreen; ((ToolStripMenuItem)o).Checked = hideInFullscreen; SaveSettings(); });
+        hfs.Checked = hideInFullscreen; MakeToggle(hfs); sets.DropDownItems.Add(hfs);
+
+        sets.DropDownItems.Add(MenuHeader("Погода"));
+        ToolStripMenuItem wx = Take("Погода") as ToolStripMenuItem;
+        if (wx != null) { wx.Image = Badge("☀", Color.FromArgb(230, 170, 40)); sets.DropDownItems.Add(wx); }
+        if (wxShowItem != null) MakeToggle(wxShowItem);
+
+        sets.DropDownItems.Add(MenuHeader("Сеть и VPN"));
+        PutToggle(sets, "Предупреждать, если пропал интернет", "Предупреждает, если пропал интернет");
+        PutToggle(sets, "Показывать скорость сети", "Показывает скорость сети");
+        ToolStripMenuItem netPanel = new ToolStripMenuItem("Показывать сетевой виджет", Badge("⌁", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { panelShow = !panelShow; ((ToolStripMenuItem)o).Checked = panelShow; SaveSettings(); SyncFloatingVisibility(); });
+        netPanel.Checked = panelShow; MakeToggle(netPanel); sets.DropDownItems.Add(netPanel);
+
+        ToolStripMenuItem ai = new ToolStripMenuItem("Голос и ИИ", Badge("✦", Color.FromArgb(151, 110, 221)));
         Put(ai, "Настройки ИИ...", null, Color.Empty, "Подключение ИИ…");
         PutToggle(ai, "Озвучивать ответы");
         PutToggle(ai, "Голос: мой (нейросеть)", "Мой голос (нейросеть)");
         Put(ai, "Очистить память разговора", null, Color.Empty);
         sets.DropDownItems.Add(ai);
-        ToolStripMenuItem pnl = new ToolStripMenuItem("Панель: интернет, курс, таймеры", null, delegate (object o, EventArgs e) { panelShow = !panelShow; ((ToolStripMenuItem)o).Checked = panelShow; SaveSettings(); });
-        pnl.Checked = panelShow; MakeToggle(pnl); sets.DropDownItems.Add(pnl);
-        ToolStripMenuItem musw = new ToolStripMenuItem("Виджет музыки", Badge("♫", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { musicWidgetShow = !musicWidgetShow; ((ToolStripMenuItem)o).Checked = musicWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
-        musw.Checked = musicWidgetShow; MakeToggle(musw); sets.DropDownItems.Add(musw);
-        ToolStripMenuItem qw = new ToolStripMenuItem("Быстрые действия", Badge("⚡", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { quickWidgetShow = !quickWidgetShow; ((ToolStripMenuItem)o).Checked = quickWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
-        qw.Checked = quickWidgetShow; MakeToggle(qw); sets.DropDownItems.Add(qw);
-        ToolStripMenuItem floatw = new ToolStripMenuItem("Свободно перемещаемые виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
-        floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
+
+        sets.DropDownItems.Add(MenuHeader("Интеграции"));
+        sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", Badge("⌕", Color.FromArgb(70, 170, 100)), delegate { MsTokenDialog(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Показать все виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ShowAllWidgets(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Сбросить расположение виджетов", Badge("⌂", Color.FromArgb(110, 118, 140)), delegate { ResetWidgetLayout(); }));
-        sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", null, delegate { MsTokenDialog(); }));
-        sets.DropDownItems.Add(MenuHeader("Котик сам"));
-        PutToggle(sets, "Играть с окнами и часами", "Гуляет по экрану, играет с окнами");
-        PutToggle(sets, "Следить за загрузками браузера", "Следит за загрузками");
-        PutToggle(sets, "Убегать от уведомлений", "Убегает от уведомлений");
-        PutToggle(sets, "Предупреждать, если пропал", "Предупреждает, если пропал интернет");
-        PutToggle(sets, "Показывать скорость над котом", "Показывает скорость сети");
-        ToolStripMenuItem hfs = new ToolStripMenuItem("Прячется в играх и фильмах на весь экран", null, delegate (object o, EventArgs e) { hideInFullscreen = !hideInFullscreen; ((ToolStripMenuItem)o).Checked = hideInFullscreen; SaveSettings(); });
-        hfs.Checked = hideInFullscreen; MakeToggle(hfs); sets.DropDownItems.Add(hfs);
-        sets.DropDownItems.Add(MenuHeader("Версия " + AppVersion));
+
+        sets.DropDownItems.Add(MenuHeader("Обновления"));
         ToolStripMenuItem au = new ToolStripMenuItem("Обновляться автоматически", null, delegate (object o, EventArgs e) { autoUpdate = !autoUpdate; ((ToolStripMenuItem)o).Checked = autoUpdate; SaveSettings(); });
         au.Checked = autoUpdate; MakeToggle(au); sets.DropDownItems.Add(au);
         sets.DropDownItems.Add(new ToolStripMenuItem("Проверить обновления", Badge("↻", Color.FromArgb(80, 150, 230)), delegate { CheckUpdate(true); }));
+
+        sets.DropDownItems.Add(MenuHeader("О приложении"));
+        ToolStripMenuItem av = new ToolStripMenuItem("VapePet " + AppVersion); av.Enabled = false; sets.DropDownItems.Add(av);
+        sets.DropDownItems.Add(new ToolStripMenuItem("Репозиторий VapePet", Badge("↗", Color.FromArgb(80, 150, 230)), delegate { ShellOpen("https://github.com/" + UpdateRepo); }));
 
         // --- пустые старые группы убрать
         foreach (string old in new string[] { "ИИ-ассистент", "Котик", "Полезное", "Интернет", "Отдых", "Сценарии" })
