@@ -111,8 +111,8 @@ partial class VapePet
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             KeyPreview = true; DoubleBuffered = true; BackColor = Bg2; AutoScaleMode = AutoScaleMode.None;
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
-            fItem = new Font("Segoe UI", 10.5f); fHead = new Font("Segoe UI", 7.6f, FontStyle.Bold);
-            fLabel = new Font("Segoe UI", 9f, FontStyle.Bold); fBox = new Font("Segoe UI", 10.5f);
+            fItem = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI Semibold", S(10), FontStyle.Bold, GraphicsUnit.Pixel);
+            fLabel = new Font("Segoe UI Semibold", S(12), FontStyle.Bold, GraphicsUnit.Pixel); fBox = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel);
             Font = fItem;
             hoverT.Interval = 130; hoverT.Tick += delegate { hoverT.Stop(); SyncChild(); };
             fadeT.Interval = 15; fadeT.Tick += delegate { Opacity = Math.Min(1.0, Opacity + 0.25); if (Opacity >= 1.0) fadeT.Stop(); };
@@ -488,6 +488,7 @@ partial class VapePet
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Bg1, Bg2, 90f)) g.FillRectangle(b, ClientRectangle);
             // street-art accents
             using (Pen sh = new Pen(Color.FromArgb(170, MenuTeal), S(1.2f))) { sh.StartCap = sh.EndCap = LineCap.Round; g.DrawLine(sh, S(12), 1, Width - S(12), 1); g.DrawLine(sh, S(18), S(8), S(82), S(3)); }
