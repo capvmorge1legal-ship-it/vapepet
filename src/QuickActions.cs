@@ -41,40 +41,40 @@ partial class VapePet
 
     void DrawQuickFloat(Graphics g, Rectangle r)
     {
-        DrawWidgetShell(g, r, "⚡  Быстрые действия", Color.FromArgb(255, 157, 52));
-        DrawQuickButton(g, new Rectangle(15, 49, 142, 48), "▣", "Скриншот", Color.FromArgb(62, 133, 226));
-        DrawQuickButton(g, new Rectangle(173, 49, 142, 48), "●", "Записать экран", Color.FromArgb(229, 86, 70));
-        DrawQuickButton(g, new Rectangle(15, 105, 142, 48), "✎", "Заметка", Color.FromArgb(147, 102, 220));
-        DrawQuickButton(g, new Rectangle(173, 105, 142, 48), "◷", "Таймер", Color.FromArgb(35, 205, 200));
+        DrawWidgetShell(g, r, "Быстрые действия", Color.FromArgb(255, 157, 52));
+        DrawQuickButton(g, new Rectangle(13, 43, 132, 42), "▣", "Скриншот", Color.FromArgb(72, 142, 230));
+        DrawQuickButton(g, new Rectangle(155, 43, 132, 42), "●", "Записать", Color.FromArgb(229, 91, 77));
+        DrawQuickButton(g, new Rectangle(13, 94, 132, 42), "✎", "Заметка", Color.FromArgb(148, 105, 218));
+        DrawQuickButton(g, new Rectangle(155, 94, 132, 42), "◷", "Таймер", Color.FromArgb(49, 194, 190));
     }
 
     static void DrawQuickButton(Graphics g, Rectangle r, string glyph, string text, Color accent)
     {
-        using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, 12))
-        using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(54, 47, 59, 79), Color.FromArgb(44, 24, 31, 45), 90f))
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, 10))
         {
-            g.FillPath(b, p);
-            using (Pen edge = new Pen(Color.FromArgb(100, accent), 1f)) g.DrawPath(edge, p);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(42, 62, 77, 101))) g.FillPath(b, p);
+            using (Pen edge = new Pen(Color.FromArgb(78, accent), 1f)) g.DrawPath(edge, p);
         }
-        using (Font fi = new Font("Segoe UI Symbol", 14f, FontStyle.Bold))
-        using (Font ft = new Font("Segoe UI Semibold", 9.5f))
+        using (Font fi = new Font("Segoe UI Symbol", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font ft = new Font("Segoe UI Semibold", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
         using (SolidBrush ai = new SolidBrush(accent))
-        using (SolidBrush tb = new SolidBrush(Color.White))
+        using (SolidBrush tb = new SolidBrush(Color.FromArgb(242, 246, 250)))
         {
-            g.DrawString(glyph, fi, ai, r.X + 12, r.Y + 11);
-            g.DrawString(text, ft, tb, new RectangleF(r.X + 40, r.Y + 8, r.Width - 48, r.Height - 10));
+            g.DrawString(glyph, fi, ai, r.X + 12, r.Y + 12);
+            g.DrawString(text, ft, tb, r.X + 39, r.Y + 13);
         }
     }
 
     void QuickActionClick(Point p)
     {
-        if (p.Y >= 49 && p.Y < 97)
+        if (p.Y >= 43 && p.Y < 85)
         {
-            if (p.X < 165) QuickScreenshot(); else QuickRecord();
+            if (p.X < 150) QuickScreenshot(); else QuickRecord();
         }
-        else if (p.Y >= 105 && p.Y < 153)
+        else if (p.Y >= 94 && p.Y < 136)
         {
-            if (p.X < 165) QuickNote(); else AskTimer();
+            if (p.X < 150) QuickNote(); else AskTimer();
         }
     }
 }
