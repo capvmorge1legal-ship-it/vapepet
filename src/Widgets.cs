@@ -137,10 +137,23 @@ partial class VapePet
         DrawWidgetShell(g, r, MediaIsYandex ? "♫  Яндекс Музыка" : "♫  Музыка", Color.FromArgb(255, 157, 52));
         Rectangle art = new Rectangle(16, 49, 62, 62);
         using (GraphicsPath p = RoundRect(art.X, art.Y, art.Width, art.Height, 12))
-        using (LinearGradientBrush b = new LinearGradientBrush(art, Color.FromArgb(255, 116, 55), Color.FromArgb(72, 41, 91), 45f)) g.FillPath(b, p);
-        using (Font note = new Font("Segoe UI Symbol", 24f, FontStyle.Bold))
-        using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            g.DrawString("♪", note, Brushes.White, art, sf);
+        {
+            GraphicsState st = g.Save(); g.SetClip(p);
+            if (mediaArtwork != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(mediaArtwork, art);
+            }
+            else
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(art, Color.FromArgb(255, 116, 55), Color.FromArgb(72, 41, 91), 45f)) g.FillPath(b, p);
+                using (Font note = new Font("Segoe UI Symbol", 24f, FontStyle.Bold))
+                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("♪", note, Brushes.White, art, sf);
+            }
+            g.Restore(st);
+            using (Pen edge = new Pen(Color.FromArgb(120, 255, 157, 52), 1.2f)) g.DrawPath(edge, p);
+        }
 
         using (Font title = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
         using (Font artist = new Font("Segoe UI", 8.5f))
@@ -153,6 +166,21 @@ partial class VapePet
             g.DrawString(a, artist, dim, new RectangleF(92, 70, r.Width - 108, 18));
             string tm = mediaDuration > TimeSpan.Zero ? MediaTime(mediaPosition) + " / " + MediaTime(mediaDuration) : "";
             g.DrawString(tm, artist, dim, 92, 94);
+        }
+        // progress + tiny equalizer
+        RectangleF track = new RectangleF(92, 89, 92, 3);
+        using (Brush bg = new SolidBrush(Color.FromArgb(65, 86, 110))) g.FillRectangle(bg, track);
+        if (mediaDuration.TotalMilliseconds > 1)
+        {
+            float k = (float)Math.Max(0, Math.Min(1, mediaPosition.TotalMilliseconds / mediaDuration.TotalMilliseconds));
+            using (Brush ac = new SolidBrush(MenuAc)) g.FillRectangle(ac, track.X, track.Y, track.Width * k, track.Height);
+        }
+        using (Pen eq = new Pen(mediaPlaying ? MenuAc : Color.FromArgb(95, 112, 136), 2f))
+        {
+            float ex = r.Width - 20;
+            g.DrawLine(eq, ex - 8, 17, ex - 8, mediaPlaying ? 28 : 24);
+            g.DrawLine(eq, ex - 3, 13, ex - 3, mediaPlaying ? 29 : 22);
+            g.DrawLine(eq, ex + 2, 19, ex + 2, mediaPlaying ? 28 : 24);
         }
         DrawMediaButton(g, new Rectangle(196, 88, 30, 28), "⏮");
         DrawMediaButton(g, new Rectangle(231, 84, 38, 36), mediaPlaying ? "Ⅱ" : "▶");
