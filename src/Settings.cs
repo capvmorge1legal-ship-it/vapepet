@@ -279,8 +279,13 @@ partial class VapePet
             // боковая панель
             using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, SideW, ClientSize.Height), Color.FromArgb(22, 30, 45), Side, 90f)) g.FillRectangle(b, 0, 0, SideW, ClientSize.Height);
             using (Pen pen = new Pen(Color.FromArgb(90, 35, 205, 200))) g.DrawLine(pen, SideW, 0, SideW, ClientSize.Height);
+            // urban header: paw + graffiti strokes + crown
             Paw(g, S(30), S(34), S(9), MenuAc);
+            using (Pen teal = new Pen(Color.FromArgb(180, 35, 205, 200), S(2.2f))) { teal.StartCap = teal.EndCap = LineCap.Round; g.DrawLine(teal, S(18), S(57), S(72), S(48)); g.DrawLine(teal, S(25), S(63), S(92), S(55)); }
+            using (Pen orange = new Pen(Color.FromArgb(210, 255, 157, 52), S(1.8f))) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawArc(orange, S(45), S(43), S(70), S(28), 205, 115); }
             TextRenderer.DrawText(g, "VapePet", fTitle, new Point(S(46), S(18)), TextC, TextFormatFlags.NoPrefix);
+            using (Font crown = new Font("Segoe UI Symbol", S(11), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (SolidBrush cb = new SolidBrush(MenuAc)) g.DrawString("♛", crown, cb, S(117), S(10));
             for (int i = 0; i < tabs.Count; i++)
             {
                 STab t = tabs[i]; bool on = i == cur, hot = i == hoverTab;
@@ -290,6 +295,8 @@ partial class VapePet
                 if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(10), S(3), t.R.Height - S(20), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
                 TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(16), t.R.Y, t.R.Width - S(20), t.R.Height), on ? Color.FromArgb(255, 216, 176) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
+            // mascot peeking from the sidebar
+            DrawSidebarCat(g, S(98), ClientSize.Height - S(76));
             TextRenderer.DrawText(g, "версия " + AppVersion, fSmall, new Rectangle(S(20), ClientSize.Height - S(34), SideW - S(30), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
             if (cur >= tabs.Count) return;
 
@@ -357,6 +364,26 @@ partial class VapePet
             {
                 int cx = R.Right - S(24), cy = R.Y + R.Height / 2;
                 using (Pen pen = new Pen(hot ? MenuAc : Color.FromArgb(130, 136, 158), 1.8f * s)) { pen.StartCap = pen.EndCap = LineCap.Round; g.DrawLines(pen, new Point[] { new Point(cx - S(3), cy - S(5)), new Point(cx + S(2), cy), new Point(cx - S(3), cy + S(5)) }); }
+            }
+        }
+
+        static void DrawSidebarCat(Graphics g, float cx, float cy)
+        {
+            using (Pen ink = new Pen(Color.FromArgb(35, 27, 30), 3))
+            using (SolidBrush fur = new SolidBrush(Color.FromArgb(235, 141, 67)))
+            using (SolidBrush cream = new SolidBrush(Color.FromArgb(248, 222, 190)))
+            {
+                PointF[] l = { new PointF(cx - 34, cy - 2), new PointF(cx - 20, cy - 30), new PointF(cx - 8, cy - 8) };
+                PointF[] r = { new PointF(cx + 34, cy - 2), new PointF(cx + 20, cy - 30), new PointF(cx + 8, cy - 8) };
+                g.FillPolygon(fur, l); g.DrawPolygon(ink, l); g.FillPolygon(fur, r); g.DrawPolygon(ink, r);
+                g.FillEllipse(fur, cx - 35, cy - 20, 70, 52); g.DrawEllipse(ink, cx - 35, cy - 20, 70, 52);
+                g.FillEllipse(cream, cx - 22, cy - 1, 44, 24);
+                using (Pen eye = new Pen(Color.FromArgb(38, 29, 31), 2.2f)) { g.DrawArc(eye, cx - 18, cy - 3, 13, 8, 195, 150); g.DrawArc(eye, cx + 5, cy - 3, 13, 8, 195, 150); }
+                using (SolidBrush nose = new SolidBrush(Color.FromArgb(70, 42, 40))) g.FillEllipse(nose, cx - 3, cy + 6, 6, 4);
+                using (GraphicsPath paw = RoundRect(cx - 48, cy + 21, 96, 24, 12))
+                using (SolidBrush ledge = new SolidBrush(Color.FromArgb(36, 45, 62))) g.FillPath(ledge, paw);
+                g.FillEllipse(fur, cx - 31, cy + 13, 23, 18); g.DrawEllipse(ink, cx - 31, cy + 13, 23, 18);
+                g.FillEllipse(fur, cx + 8, cy + 13, 23, 18); g.DrawEllipse(ink, cx + 8, cy + 13, 23, 18);
             }
         }
 
