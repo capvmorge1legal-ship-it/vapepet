@@ -44,6 +44,7 @@ partial class VapePet
         if (currencyLoaded) return;
         currencyLoaded = true;
         currency = LoadCurrencyCache(CurrencyCachePath);
+        if (currency != null) nextCurrencyAttempt = currency.ReceivedAt.AddMinutes(30);
         if (currency == null)
         {
             try
@@ -59,7 +60,6 @@ partial class VapePet
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
-        if (currency != null) nextCurrencyAttempt = currency.ReceivedAt.AddMinutes(30);
     }
 
     static CurrencyValues ReadCurrency(string body, int source)

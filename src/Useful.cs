@@ -537,7 +537,7 @@ partial class VapePet
             {
                 ProbeHttp("https://www.google.com/generate_204", 3000, false),
                 ProbeHttp("https://www.cloudflare.com/cdn-cgi/trace", 3000, false),
-                ProbeHttp("https://ya.ru/", 3000, false)
+                ProbeHttp("http://www.msftconnecttest.com/connecttest.txt", 3000, false)
             };
             while (probes.Count != 0)
             {
