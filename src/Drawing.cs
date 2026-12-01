@@ -808,6 +808,7 @@ partial class VapePet
             }
         }
         g.Restore(ks);
+        DrawPetHeadphones(g, c);
         if (umb) { g.TranslateTransform(0, -bob * NK); DrawUmbrella(g, c); }
         g.Restore(st);
 

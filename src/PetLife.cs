@@ -57,6 +57,23 @@ partial class VapePet
         }
     }
 
+    void TickMusicReaction()
+    {
+        if (!HasMusicSession || !mediaPlaying || !LifeFree || fsHidden || tick % (30 * 20) != 0) return;
+        if (rnd.Next(3) == 0 && !string.IsNullOrWhiteSpace(mediaTitle)) PetPhrase("music", "Сейчас играет «" + mediaTitle + "»");
+        else PetPhrase("music");
+    }
+
+    void DrawPetHeadphones(Graphics g, Cat cat)
+    {
+        if (cat != me || !HasMusicSession || !mediaPlaying || mode != 0 || cat.Lying || dragging) return;
+        using var band = new Pen(Color.FromArgb(95, 78, 118), .9f);
+        using var pad = new SolidBrush(Color.FromArgb(118, 104, 151));
+        g.DrawArc(band, -6.9f, -23.6f, 13.8f, 12f, 188, 165);
+        g.FillEllipse(pad, -7.5f,-18.5f,3.2f,5.3f);
+        g.FillEllipse(pad, 4.3f,-18.5f,3.2f,5.3f);
+    }
+
     void AskPetBirthday()
     {
         using var form = new Form { Text = "День рождения", ClientSize = new Size(250, 98),
