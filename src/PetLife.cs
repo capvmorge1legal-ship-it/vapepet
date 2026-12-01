@@ -149,20 +149,19 @@ partial class VapePet
         nextPetReminder = now + interval;
     }
 
-    ToolStripMenuItem PetLifeMenu()
+    void AddPetLifeSettings(ToolStripItemCollection items)
     {
-        var menu = new ToolStripMenuItem("Живость кота");
         void Toggle(string label, bool enabled, Action<bool> set)
         {
             var item = new ToolStripMenuItem(label) { Checked = enabled, CheckOnClick = true };
             item.Click += delegate { set(item.Checked); SavePetOptions(); };
-            menu.DropDownItems.Add(item);
+            MakeToggle(item);
+            items.Add(item);
         }
         Toggle("Погодные реакции", petOptions.WeatherReactions, value => petOptions.WeatherReactions = value);
         Toggle("Фразы", petOptions.Phrases, value => petOptions.Phrases = value);
         Toggle("Напоминания", petOptions.Reminders, value => { petOptions.Reminders = value; nextPetReminder = 0; });
-        menu.DropDownItems.Add("Частота и болтливость…", null, delegate { AskPetFrequency(); });
-        return menu;
+        items.Add("Частота и болтливость…", null, delegate { AskPetFrequency(); });
     }
 
     void AskPetFrequency()

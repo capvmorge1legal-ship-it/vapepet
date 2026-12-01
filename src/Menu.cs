@@ -286,10 +286,6 @@ partial class VapePet
         ToolStripMenuItem fr = Take("Пугливость") as ToolStripMenuItem;
         if (fr != null) { fr.Image = Badge("!", Color.FromArgb(230, 90, 90)); sets.DropDownItems.Add(fr); }
 
-        sets.DropDownItems.Add(ForcedWeatherMenu());
-        sets.DropDownItems.Add("Определить город по IP", null, delegate { UseAutomaticWeatherCity(); });
-        sets.DropDownItems.Add(PetLifeMenu());
-        sets.DropDownItems.Add("День рождения кота…", null, delegate { AskPetBirthday(); });
         ToolStripMenuItem wxg = new ToolStripMenuItem("Погода", Badge("☀", Color.FromArgb(230, 170, 40)), delegate (object o, EventArgs e) { wxShow = !wxShow; ((ToolStripMenuItem)o).Checked = wxShow; SaveSettings(); SyncFloatingVisibility(); if (wxShow && !wxOk) FetchWeather(); });
         weatherToggle = wxg; wxg.Checked = wxShow; MakeToggle(wxg); sets.DropDownItems.Add(wxg);
 
@@ -311,11 +307,17 @@ partial class VapePet
         PutToggle(sets, "Убегать от уведомлений", "Убегает от уведомлений");
         ToolStripMenuItem hfs = new ToolStripMenuItem("Прячется в играх и фильмах", null, delegate (object o, EventArgs e) { hideInFullscreen = !hideInFullscreen; ((ToolStripMenuItem)o).Checked = hideInFullscreen; SaveSettings(); });
         hfs.Checked = hideInFullscreen; MakeToggle(hfs); sets.DropDownItems.Add(hfs);
+        AddPetLifeSettings(sets.DropDownItems);
+        sets.DropDownItems.Add("День рождения кота…", null, delegate { AskPetBirthday(); });
 
         sets.DropDownItems.Add(MenuHeader("Погода"));
         ToolStripMenuItem wx = Take("Погода") as ToolStripMenuItem;
         if (wx != null) { wx.Image = Badge("☀", Color.FromArgb(230, 170, 40)); sets.DropDownItems.Add(wx); }
         if (wxShowItem != null) MakeToggle(wxShowItem);
+        var forced = ForcedWeatherMenu();
+        forced.Tag = "inline-settings";
+        sets.DropDownItems.Add(forced);
+        sets.DropDownItems.Add("Определить город по IP", null, delegate { UseAutomaticWeatherCity(); });
 
         sets.DropDownItems.Add(MenuHeader("Сеть и VPN"));
         PutToggle(sets, "Предупреждать, если пропал интернет", "Предупреждает, если пропал интернет");

@@ -217,6 +217,7 @@ partial class VapePet
                 RaiseDropDownOpening(mi);
                 if (mi.DropDownItems.Count > 0)
                 {
+                    if (Equals(mi.Tag, "inline-settings")) { AddItems(t, mi.DropDownItems, Clean(mi.Text)); continue; }
                     if (IsChoiceMenu(mi)) { t.Rows.Add(ChoiceRow(mi)); continue; }
                     // подменю с переключателями и действиями — отдельная вкладка
                     STab sub = GetTab(Clean(mi.Text)); sub.Icon = mi.Image;
