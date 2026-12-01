@@ -44,6 +44,21 @@ partial class VapePet
         if (currencyLoaded) return;
         currencyLoaded = true;
         currency = LoadCurrencyCache(CurrencyCachePath);
+        if (currency == null)
+        {
+            try
+            {
+                string legacy = Path.ChangeExtension(CurrencyCachePath, ".txt");
+                var match = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(legacy),
+                    @"\$\s*([\d,]+)[↑↓]?\s*€\s*([\d,]+)");
+                var culture = CultureInfo.GetCultureInfo("ru-RU");
+                if (match.Success && decimal.TryParse(match.Groups[1].Value, NumberStyles.Number, culture, out var usd) &&
+                    decimal.TryParse(match.Groups[2].Value, NumberStyles.Number, culture, out var eur) && usd > 0 && eur > 0)
+                    currency = new CurrencyCache(File.GetLastWriteTimeUtc(legacy), new CurrencyValues(usd, eur, null), null);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
         if (currency != null) nextCurrencyAttempt = currency.ReceivedAt.AddMinutes(30);
     }
 
@@ -145,8 +160,8 @@ partial class VapePet
     string CurrencyLine(bool includeYuan)
     {
         if (currency == null)
-            return currencyRefresh is { IsCompleted: false } ? "Курс: обновляю…" :
-                currencyUnavailable ? "Курс сейчас недоступен" : "Курс: нет данных";
+            return currencyUnavailable ? "Курс сейчас недоступен" :
+                currencyRefresh is { IsCompleted: false } ? "Курс: обновляю…" : "Курс: нет данных";
         var current = currency.Current;
         var previous = currency.Previous;
         string line = "$ " + CurrencyLabel(current.USD, previous?.USD) + "  € " + CurrencyLabel(current.EUR, previous?.EUR);
@@ -156,7 +171,10 @@ partial class VapePet
 
     async void ShowRates()
     {
-        bool ok = await RequestCurrency(true);
+        var request = RequestCurrency(true);
+        infoFloat?.RefreshContent();
+        BigRender();
+        bool ok = await request;
         if (ok) Say(CurrencyLine(true), me.X, CatTop(me) - U(1), 'G');
         else if (DateTimeOffset.Now - lastCurrencyNotice >= TimeSpan.FromHours(1))
         {

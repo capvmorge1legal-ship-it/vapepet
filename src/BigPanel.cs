@@ -22,7 +22,7 @@ partial class VapePet
     // прогноз на 3 дня
     int[] wxDayCode = new int[] { -1, -1, -1, -1 }; float[] wxDayMax = new float[4];
     // курсы для панели
-    float usdNow, usdPrev, eurNow, eurPrev, btcNow, btcPct; float[] usdHist; DateTime fxAt = DateTime.MinValue; volatile bool fxBusy;
+    float btcNow, btcPct; DateTime fxAt = DateTime.MinValue; volatile bool fxBusy;
     bool wxIconDay;
 
     float B(float v) { return v * bk; }
@@ -76,6 +76,7 @@ partial class VapePet
             BeginInvoke((Action)delegate
             {
                 if (!bigOpen) return;
+                _ = RequestCurrency(false);
                 if ((DateTime.Now - fxAt).TotalHours >= 2) FxFetch();
                 if (wxDayCode[0] < 0) FetchWeather();
             });
@@ -98,7 +99,7 @@ partial class VapePet
         bool over = bigWin != null && bigWin.Bounds.Contains(Cursor.Position);
         if (over) bigIdleT = 0; else if (++bigIdleT > 60) { BigClose(); return; }
         netHist[netHistN++ % netHist.Length] = netRx;
-        var status = (wxTemp, wxCode, wxOk, vpnName, vpnApp, geoLine, usdNow, eurNow, btcNow, aiKey.Length);
+        var status = (wxTemp, wxCode, wxOk, vpnName, vpnApp, geoLine, currency?.ReceivedAt, CurrencyStale, btcNow, aiKey.Length);
         if (!status.Equals(bigStatus))
         {
             bigStatus = status;
@@ -108,7 +109,7 @@ partial class VapePet
             bigWin.RenderPatch(g => DrawInternetCard(g, bigInternetCard));
     }
 
-    (float, int, bool, string, string, string, float, float, float, int) bigStatus;
+    (float, int, bool, string, string, string, DateTimeOffset?, bool, float, int) bigStatus;
     RectangleF bigInternetCard;
 
     // ---------- данные: прогноз, курсы ----------
@@ -135,15 +136,7 @@ partial class VapePet
         if (fxBusy) return; fxBusy = true;
         ThreadPool.QueueUserWorkItem(delegate
         {
-            try
-            {
-                string d1 = DateTime.Now.AddDays(-40).ToString("dd'/'MM'/'yyyy"), d2 = DateTime.Now.AddDays(1).ToString("dd'/'MM'/'yyyy");
-                float[] u = CbrDyn("R01235", d1, d2), e = CbrDyn("R01239", d1, d2);
-                if (u.Length >= 2) { usdHist = u; usdNow = u[u.Length - 1]; usdPrev = u[u.Length - 2]; }
-                if (e.Length >= 2) { eurNow = e[e.Length - 1]; eurPrev = e[e.Length - 2]; }
-                fxAt = DateTime.Now;
-            }
-            catch { fxAt = DateTime.Now.AddHours(-1.8); }
+            fxAt = DateTime.Now;
             try
             {
                 string b = HttpT("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", 10000, Encoding.UTF8);
@@ -156,18 +149,6 @@ partial class VapePet
             fxBusy = false;
             try { BeginInvoke((Action)delegate { BigRender(); }); } catch { }
         });
-    }
-
-    static float[] CbrDyn(string code, string d1, string d2)
-    {
-        string x = HttpT("https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1=" + d1 + "&date_req2=" + d2 + "&VAL_NM_RQ=" + code, 15000, Encoding.GetEncoding(1251));
-        List<float> r = new List<float>();
-        foreach (Match m in Regex.Matches(x, "<Nominal>([0-9]+)</Nominal>\\s*<Value>([0-9]+,[0-9]+)</Value>"))
-        {
-            float n = float.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), v = float.Parse(m.Groups[2].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
-            r.Add(v / Math.Max(1f, n));
-        }
-        return r.ToArray();
     }
 
     // ---------- рисование ----------
@@ -295,14 +276,18 @@ partial class VapePet
             y = ic.Bottom + B(8);
 
             // --- курсы
-            RectangleF rc = new RectangleF(x0, y, cw, B(64)); Hit(rc, delegate { FxFetch(); ShowRates(); }); Glass(g, rc, B(14), Hov(rc));
+            RectangleF rc = new RectangleF(x0, y, cw, B(64)); Glass(g, rc, B(14), false);
             DrawPanelIcon(g, "¤", rc.X + B(26), rc.Y + B(33), 24);
-            STr(g, "Курсы валют", fBig, tx, rc.X + B(52), rc.Y + B(7));
-            RateLine(g, rc.X + B(54), rc.Y + B(24), "$", usdNow, usdPrev, false, fS, fB, tx);
-            RateLine(g, rc.X + B(54), rc.Y + B(37), "€", eurNow, eurPrev, false, fS, fB, tx);
-            RateLine(g, rc.X + B(54), rc.Y + B(50), "₿", btcNow, btcPct, true, fS, fB, tx);
-            if (usdHist != null && usdHist.Length > 2) Spark(g, new RectangleF(rc.Right - B(98), rc.Y + B(14), B(88), B(50)), usdHist, menuLook.Accent);
-            else STr(g, fxBusy ? "загружаю…" : "", fS, dim, rc.Right - B(80), rc.Y + B(32));
+            STr(g, "Курсы валют", fBig, tx, rc.X + B(52), rc.Y + B(5));
+            RectangleF refresh = new RectangleF(rc.Right - B(86), rc.Y + B(4), B(80), B(23));
+            Hit(refresh, ShowRates);
+            Pill(g, refresh, "Обновить", fS, Hov(refresh));
+            STr(g, CurrencyLine(false), fS, CurrencyStale ? dim : tx, rc.X + B(52), rc.Y + B(28));
+            if (currencyUnavailable && currency != null && !CurrencyStale)
+                STr(g, "Источник недоступен", fS, dim, rc.X + B(52), rc.Y + B(45));
+            else if (CurrencyStale)
+                STr(g, "Данные устарели", fS, dim, rc.X + B(52), rc.Y + B(45));
+            else if (btcNow > 0) RateLine(g, rc.X + B(52), rc.Y + B(45), "₿", btcNow, btcPct, true, fS, fB, tx);
             y = rc.Bottom + B(8);
 
             // --- ИИ-помощник
