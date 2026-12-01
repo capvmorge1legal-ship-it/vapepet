@@ -235,6 +235,7 @@ partial class VapePet
         if (!me.Swimming) zl.Add(me);
         for (int i = 1; i < zl.Count; i++) { Cat t = zl[i]; int j = i - 1; while (j >= 0 && zl[j].Z > t.Z) { zl[j + 1] = zl[j]; j--; } zl[j + 1] = t; }
         foreach (Cat c in zl) DrawCat(g, c);
+        DrawPetEvent(g);
 
         if (mode == 2 && pendingMode < 0 && me.Sitting) DrawHose(g);
         if (mode == 5 && omonPhase == 1) DrawJailFront(g);
@@ -687,6 +688,7 @@ partial class VapePet
         float shx = c.Shake > 0 ? (float)Math.Sin(tick * 2.1) * U(0.6f) : 0;
         g.TranslateTransform(c.X + shx, Ground - c.Y);
         g.ScaleTransform(c.Dir * u * c.Scale, u * c.Scale);
+        ApplyPetPose(g, c);
         if (c == me && changingOutfit > 0)
         {
             float change = 1 - Math.Abs(changingOutfit - 9) / 9f;

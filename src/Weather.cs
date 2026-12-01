@@ -287,6 +287,8 @@ partial class VapePet
     void SetForcedWeather(string name)
     {
         forcedWeather = name;
+        activePetEvent = null; nextPetEventAt = 0;
+        if (name != null) eventCooldowns.Clear();
         forceNight = name == null ? -1 : name == "Ночь" ? 1 : 0;
         parts.RemoveAll(p => p.Kind == 6 || p.Kind == 7);
         clouds.Clear(); fogBanks.Clear(); thunderT = 0;
@@ -376,7 +378,7 @@ partial class VapePet
 
     int wxPeekT; volatile bool houstonPending;
     bool WxVisible { get { return wxShow && ((mode == 0 && pendingMode < 0) || (pendingMode == 0) || wxPeekT > 0); } }
-    bool WxActive { get { return (forcedWeather != null || wxShow) && wxOk; } }
+    bool WxActive { get { return petOptions.WeatherReactions && (forcedWeather != null || wxShow) && wxOk; } }
     bool IsSnow { get { int c = wxCode; return WxActive && ((c >= 71 && c <= 77) || c == 85 || c == 86); } }
     bool IsRain { get { int c = wxCode; return WxActive && ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95); } }
     bool IsFog { get { return WxActive && (wxCode == 45 || wxCode == 48); } }

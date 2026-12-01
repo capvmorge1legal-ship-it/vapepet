@@ -24,6 +24,7 @@ partial class VapePet
     // котик спокоен: ничего не летит, не идёт, не говорит — достаточно 10 кадров в секунду
     bool CalmNow()
     {
+        if (activePetEvent != null || petPoseTime > 0 || changingOutfit > 0 || (HasMusicSession && mediaPlaying)) return false;
         if (mode != 0 || pendingMode >= 0 || roaming || chasing || dragging) return false;
         if (parts.Count > 0 || flyers.Count > 0 || texts.Count > 0 || guests.Count > 0) return false;
         if (sleeping) return true;
