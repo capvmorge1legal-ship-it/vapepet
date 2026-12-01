@@ -14,6 +14,8 @@ partial class VapePet
         public int EventMaxMinutes { get; set; } = 7;
         public int PhraseMinMinutes { get; set; } = 2;
         public int PhraseMaxMinutes { get; set; } = 4;
+        public int HighCpuPercent { get; set; } = 85;
+        public int LowBatteryPercent { get; set; } = 15;
         public int ReminderMinutes { get; set; } = 60;
         public int Talkativeness { get; set; } = 50;
         public string Birthday { get; set; } = "";

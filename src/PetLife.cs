@@ -57,6 +57,38 @@ partial class VapePet
         }
     }
 
+    [DllImport("kernel32.dll")]
+    static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
+    ulong previousSystemIdle, previousSystemTotal;
+    long nextSystemReaction;
+
+    void TickSystemReaction()
+    {
+        if (tick % 150 != 0 || !LifeFree || fsHidden || activePetEvent != null) return;
+        bool measured = GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
+        ulong total = kernel + user;
+        double usage = measured && previousSystemTotal != 0 && total > previousSystemTotal && idle >= previousSystemIdle
+            ? 100 * (1 - (idle - previousSystemIdle) / (double)(total - previousSystemTotal)) : 0;
+        previousSystemTotal = total; previousSystemIdle = idle;
+        long now = Environment.TickCount64;
+        if (now < nextSystemReaction) return;
+        var power = SystemInformation.PowerStatus;
+        if (power.PowerLineStatus == PowerLineStatus.Offline && power.BatteryLifePercent >= 0 &&
+            power.BatteryLifePercent <= Math.Clamp(petOptions.LowBatteryPercent, 1, 100) / 100f)
+        {
+            StartPetPose("tired", 65);
+            PetPhrase("motivation", "Даже у батарейки кончаются силы.");
+        }
+        else if (usage >= Math.Clamp(petOptions.HighCpuPercent, 1, 100))
+        {
+            me.SweatT = 80;
+            StartPetPose("fan", 80);
+            PetPhrase("heat");
+        }
+        else return;
+        nextSystemReaction = now + 5 * 60000;
+    }
+
     void TickMusicReaction()
     {
         if (!HasMusicSession || !mediaPlaying || !LifeFree || fsHidden || tick % (30 * 20) != 0) return;

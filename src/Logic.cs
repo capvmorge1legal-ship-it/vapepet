@@ -102,7 +102,7 @@ partial class VapePet
         }
 
         UpdateWeather();
-        try { LifeStep(); LifeTimers(); ApplyTimeOutfit(); if (tick % 90 == 0) TickHoliday(); TickMusicReaction(); TickPetEvents(); } catch (Exception ex) { GuardLog("жизнь котика", ex); }
+        try { LifeStep(); LifeTimers(); ApplyTimeOutfit(); if (tick % 90 == 0) TickHoliday(); TickMusicReaction(); TickSystemReaction(); TickPetEvents(); } catch (Exception ex) { GuardLog("жизнь котика", ex); }
         try { UsefulStep(); } catch (Exception ex) { GuardLog("полезное", ex); }
         try { if (!clipInited) { clipInited = true; ClipInit(); } NetTick(); PanelTick(); StockCacheTick(); BigTick(); } catch (Exception ex) { GuardLog("сеть/буфер", ex); }
         UpdateMedia();
