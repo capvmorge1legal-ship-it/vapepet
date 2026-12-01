@@ -236,6 +236,7 @@ partial class VapePet
         for (int i = 1; i < zl.Count; i++) { Cat t = zl[i]; int j = i - 1; while (j >= 0 && zl[j].Z > t.Z) { zl[j + 1] = zl[j]; j--; } zl[j + 1] = t; }
         foreach (Cat c in zl) DrawCat(g, c);
         DrawPetEvent(g);
+        DrawPetLifeProps(g);
 
         if (mode == 2 && pendingMode < 0 && me.Sitting) DrawHose(g);
         if (mode == 5 && omonPhase == 1) DrawJailFront(g);
