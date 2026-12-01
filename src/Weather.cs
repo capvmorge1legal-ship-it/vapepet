@@ -24,6 +24,7 @@ partial class VapePet
     bool widgetUiMigrated333;
     bool wxAutoCity = true;
     string forcedWeather, liveWeather;
+    int weatherRequest;
     record WeatherCache(double Lat, double Lon, string Response);
     static string WeatherCachePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_weather.json");
     float forceNight = -1; // для отладки
@@ -212,19 +213,8 @@ partial class VapePet
         wxBusy = true; lastWxFetchTick = tick;
         double lat = wxLat, lon = wxLon;
         bool locate = wxAutoCity && liveWeather == null;
-        if (liveWeather == null)
-        {
-            try
-            {
-                var cache = JsonSerializer.Deserialize<WeatherCache>(File.ReadAllText(WeatherCachePath));
-                if (cache != null && cache.Lat == lat && cache.Lon == lon)
-                {
-                    if (forcedWeather == null) ParseWeather(cache.Response);
-                    liveWeather = cache.Response;
-                }
-            }
-            catch { }
-        }
+        int request = ++weatherRequest;
+        if (liveWeather == null) TryLoadWeatherCache(WeatherCachePath);
         ThreadPool.QueueUserWorkItem(delegate
         {
             try
@@ -251,6 +241,7 @@ partial class VapePet
                 string json = Http(url);
                 BeginInvoke((Action)delegate
                 {
+                    if (request != weatherRequest) return;
                     try
                     {
                         if (forcedWeather == null) ParseWeather(json);
@@ -269,10 +260,32 @@ partial class VapePet
             }
             catch
             {
-                try { BeginInvoke((Action)delegate { wxBusy = false; if (!wxOk) wxErr = "Нет данных о погоде"; }); }
+                try { BeginInvoke((Action)delegate { if (request == weatherRequest) { wxBusy = false; if (!wxOk) wxErr = "Нет данных о погоде"; } }); }
                 catch (InvalidOperationException) { }
             }
         });
+    }
+
+    bool TryLoadWeatherCache(string path)
+    {
+        try
+        {
+            var cache = JsonSerializer.Deserialize<WeatherCache>(File.ReadAllText(path));
+            if (cache == null || cache.Lat != wxLat || cache.Lon != wxLon) return false;
+            if (forcedWeather == null) ParseWeather(cache.Response);
+            liveWeather = cache.Response;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    void UseAutomaticWeatherCity()
+    {
+        wxAutoCity = true;
+        wxBusy = false;
+        liveWeather = null;
+        SaveSettings();
+        FetchWeather();
     }
 
     ToolStripMenuItem ForcedWeatherMenu()
@@ -318,16 +331,17 @@ partial class VapePet
 
     void ParseWeather(string json)
     {
-        int ci = json.IndexOf("\"current\":{");
-        if (ci < 0) throw new Exception("нет данных");
-        int ce = json.IndexOf('}', ci);
-        string cur = json.Substring(ci, ce - ci);
-        wxTemp = JNum(cur, "temperature_2m", 0);
-        wxFeels = JNum(cur, "apparent_temperature", wxTemp);
-        wxCode = (int)JNum(cur, "weather_code", 0);
-        wxCloud = (int)JNum(cur, "cloud_cover", 0);
-        wxWind = JNum(cur, "wind_speed_10m", 0);
-        wxIsDay = JNum(cur, "is_day", 1) > 0.5f;
+        using var document = JsonDocument.Parse(json);
+        var current = document.RootElement.GetProperty("current");
+        float Number(string name, float fallback = 0) =>
+            current.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.Number &&
+            item.TryGetSingle(out float value) ? value : fallback;
+        wxTemp = Number("temperature_2m");
+        wxFeels = Number("apparent_temperature", wxTemp);
+        wxCode = (int)Number("weather_code");
+        wxCloud = (int)Number("cloud_cover");
+        wxWind = Number("wind_speed_10m");
+        wxIsDay = Number("is_day", 1) > 0.5f;
         Match sr = Regex.Match(json, "\"sunrise\"\\s*:\\s*\\[\\s*\"([^\"]+)\"");
         Match ss = Regex.Match(json, "\"sunset\"\\s*:\\s*\\[\\s*\"([^\"]+)\"");
         DateTime d;
@@ -361,7 +375,7 @@ partial class VapePet
                 wxLat = JNum(r, "latitude", (float)wxLat); wxLon = JNum(r, "longitude", (float)wxLon);
                 Match nm = Regex.Match(r, "\"name\"\\s*:\\s*\"([^\"]+)\"");
                 wxCity = nm.Success ? nm.Groups[1].Value : name;
-                wxAutoCity = false; liveWeather = null;
+                wxAutoCity = false; liveWeather = null; wxBusy = false;
                 SaveSettings(); UpdateWeatherMenu();
                 wxOk = false; FetchWeather();
             }
