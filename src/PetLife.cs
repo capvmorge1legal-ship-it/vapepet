@@ -7,6 +7,19 @@ using System.Windows.Forms;
 
 partial class VapePet
 {
+    bool startupPetReaction;
+    void TickStartupReaction()
+    {
+        if (startupPetReaction || tick < 45 || !LifeFree || fsHidden) return;
+        startupPetReaction = true;
+        if (rnd.Next(1000) < 15)
+        {
+            string[] surprises = { "guitar", "craft", "paint" };
+            StartPetPose(surprises[rnd.Next(surprises.Length)], 135);
+        }
+        PetPhrase("startup");
+    }
+
     string Holiday(DateTime date)
     {
         if (DateTime.TryParseExact(petOptions.Birthday, "dd.MM", CultureInfo.InvariantCulture,
@@ -34,6 +47,21 @@ partial class VapePet
         float x = Math.Clamp(me.X + me.Dir * U(20), U(9), Math.Max(U(9), Width - U(9)));
         switch (petPose)
         {
+            case "guitar":
+                g.FillEllipse(Brushes.Peru, x-6*d, y-12*d, 8*d, 7*d);
+                using (Pen neck = new Pen(Color.Sienna, 2*d)) g.DrawLine(neck,x-d,y-8*d,x+7*d,y-16*d);
+                break;
+            case "craft":
+                g.FillRectangle(Brushes.BurlyWood,x-7*d,y-5*d,14*d,5*d);
+                using (Pen hammer = new Pen(Color.SlateGray, 2*d)) g.DrawLine(hammer,x,y-6*d,x+3*d,y-13*d);
+                break;
+            case "paint":
+                g.FillRectangle(Brushes.LightSteelBlue,x-7*d,y-15*d,14*d,15*d);
+                g.FillRectangle(Brushes.LightCoral,x-6*d,y-12*d,10*d,3*d);
+                break;
+            case "fan":
+                g.FillPie(Brushes.MistyRose,x-6*d,y-18*d,12*d,12*d,185,165);
+                break;
             case "birthday":
                 g.FillRectangle(Brushes.Peru, x - 5*d, y - 5*d, 10*d, 5*d);
                 g.FillRectangle(Brushes.MistyRose, x - 5*d, y - 6*d, 10*d, 2*d);
