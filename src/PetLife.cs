@@ -106,6 +106,57 @@ partial class VapePet
         g.FillEllipse(pad, 4.3f,-18.5f,3.2f,5.3f);
     }
 
+    long nextPetReminder;
+    int reminderKind;
+    static readonly string[] PetReminderTexts = { "Выпей воды", "Разомни спину", "Посмотри вдаль" };
+
+    void TickPetReminder()
+    {
+        if (!petOptions.Reminders || fsHidden || tick % 30 != 0) return;
+        long now = Environment.TickCount64;
+        long interval = Math.Clamp(petOptions.ReminderMinutes, 1, 1440) * 60000L;
+        if (nextPetReminder == 0) nextPetReminder = now + interval;
+        if (now < nextPetReminder || !LifeFree || me.Hidden || sleeping || MenuOpen) return;
+        Say(PetReminderTexts[reminderKind++ % PetReminderTexts.Length], me.X, CatTop(me) - U(2), 'K');
+        nextPetReminder = now + interval;
+    }
+
+    ToolStripMenuItem PetLifeMenu()
+    {
+        var menu = new ToolStripMenuItem("Живость кота");
+        void Toggle(string label, bool enabled, Action<bool> set)
+        {
+            var item = new ToolStripMenuItem(label) { Checked = enabled, CheckOnClick = true };
+            item.Click += delegate { set(item.Checked); SavePetOptions(); };
+            menu.DropDownItems.Add(item);
+        }
+        Toggle("Погодные реакции", petOptions.WeatherReactions, value => petOptions.WeatherReactions = value);
+        Toggle("Фразы", petOptions.Phrases, value => petOptions.Phrases = value);
+        Toggle("Напоминания", petOptions.Reminders, value => { petOptions.Reminders = value; nextPetReminder = 0; });
+        menu.DropDownItems.Add("Частота и болтливость…", null, delegate { AskPetFrequency(); });
+        return menu;
+    }
+
+    void AskPetFrequency()
+    {
+        using var form = new Form { Text = "Живость кота", ClientSize = new Size(280, 164),
+            FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen,
+            MinimizeBox = false, MaximizeBox = false, TopMost = true };
+        var volume = new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 25,
+            Value = Math.Clamp(petOptions.Talkativeness, 0, 100), Bounds = new Rectangle(12, 27, 252, 45) };
+        var minutes = new NumericUpDown { Minimum = 1, Maximum = 1440,
+            Value = Math.Clamp(petOptions.ReminderMinutes, 1, 1440), Bounds = new Rectangle(181, 82, 82, 25) };
+        var ok = new Button { Text = "Сохранить", DialogResult = DialogResult.OK, Bounds = new Rectangle(166, 121, 97, 30) };
+        form.Controls.Add(new Label { Text = "Болтливость", AutoSize = true, Location = new Point(12, 9) });
+        form.Controls.Add(new Label { Text = "Напоминать раз в … мин", AutoSize = true, Location = new Point(12, 85) });
+        form.Controls.AddRange(new Control[] { volume, minutes, ok }); form.AcceptButton = ok;
+        if (form.ShowDialog() != DialogResult.OK) return;
+        petOptions.Talkativeness = volume.Value;
+        petOptions.ReminderMinutes = (int)minutes.Value;
+        nextPetReminder = 0;
+        SavePetOptions();
+    }
+
     void AskPetBirthday()
     {
         using var form = new Form { Text = "День рождения", ClientSize = new Size(250, 98),

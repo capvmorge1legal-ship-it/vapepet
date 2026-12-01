@@ -287,6 +287,7 @@ partial class VapePet
         if (fr != null) { fr.Image = Badge("!", Color.FromArgb(230, 90, 90)); sets.DropDownItems.Add(fr); }
 
         sets.DropDownItems.Add(ForcedWeatherMenu());
+        sets.DropDownItems.Add(PetLifeMenu());
         sets.DropDownItems.Add("День рождения кота…", null, delegate { AskPetBirthday(); });
         ToolStripMenuItem wxg = new ToolStripMenuItem("Погода", Badge("☀", Color.FromArgb(230, 170, 40)), delegate (object o, EventArgs e) { wxShow = !wxShow; ((ToolStripMenuItem)o).Checked = wxShow; SaveSettings(); SyncFloatingVisibility(); if (wxShow && !wxOk) FetchWeather(); });
         weatherToggle = wxg; wxg.Checked = wxShow; MakeToggle(wxg); sets.DropDownItems.Add(wxg);
