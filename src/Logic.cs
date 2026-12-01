@@ -310,7 +310,7 @@ partial class VapePet
         if (interfacePlay && tick > 30 * 25 && rnd.Next(100) < 7 && StartRoam(false)) return;
         int r = rnd.Next(100);
         if (r < 30) { me.PuffT = 90; me.Phase = 1; me.T = 100; me.Walking = false; return; }
-        if (r < 55) { me.Phase = 1; me.T = 60 + rnd.Next(120); me.Walking = false; if (rnd.Next(100) < 35) { string wr = WeatherRemark(); if (wr != null) Say(wr, me.X, CatTop(me) - U(1), 'U'); } return; }
+        if (r < 55) { me.Phase = 1; me.T = 60 + rnd.Next(120); me.Walking = false; if (rnd.Next(100) < 35) PetPhrase(WeatherPhraseCategory()); return; }
         me.Phase = 0; me.T = 900;
         if (rnd.Next(3) == 0) Go(me, Math.Max(U(14), Math.Min(Width - U(14), me.X + ((float)rnd.NextDouble() - 0.5f) * U(8))));
         else Go(me, U(14) + (float)rnd.NextDouble() * (Width - U(28)));

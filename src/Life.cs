@@ -244,6 +244,7 @@ partial class VapePet
         sleeping = false; me.Lying = false; me.BlinkT = 0; me.SweatT = 30; me.Walking = false; me.Phase = 1; me.T = 90;
         Jump(me, me.X, 0, U(10), 16, delegate { me.HappyT = 50; });
         int h = Now.Hour;
+        StartPetPose("stretch", 35);
         LifeSay(h >= 6 && h < 11 ? "Доброе утро!" : (h >= 23 || h < 6 ? "Ты чего не спишь?" : new string[] { "О, ты вернулся!", "Я не спал, честно", "Мяу! Привет!" }[rnd.Next(3)]));
         wakeCool = 30 * 20;
     }
@@ -308,7 +309,7 @@ partial class VapePet
         if (h >= 6 && h < 11 && rnd.Next(100) < 2) { Yawn(); return; }
         if (h == 13 && Once("lunch")) { LifeSay("Обед! Где мой корм?"); me.HappyT = 40; return; }
         if (h >= 18 && h < 23 && d != DayOfWeek.Friday && Once("evening")) { LifeSay(new string[] { "Вечер… может, кино?", "Рабочий день всё?", "Вечерком самое то попарить" }[rnd.Next(3)]); return; }
-        if (h >= 23 && Once("bed")) { LifeSay("Я в пижаме. Пора спать!"); Yawn(); return; }
+        if (h >= 23 && Once("bed")) { PetPhrase("night"); Yawn(); return; }
         if ((h >= 1 && h < 5) && rnd.Next(100) < 2 && Once("late" + h)) { LifeSay("Ты чего не спишь?"); return; }
         if (h >= 22 || h < 6) { if (rnd.Next(100) < 3) Yawn(); }
     }
@@ -318,6 +319,7 @@ partial class VapePet
     void Coffee(string phrase)
     {
         me.Hold = 'U'; me.HoldCol = 'W'; me.TX = me.X; me.Phase = 1; me.T = 30 * 14; me.Walking = false;
+        StartPetPose("stretch", 35);
         LifeSay(phrase); coffeeT = 30 * 14;
     }
     int coffeeT;
