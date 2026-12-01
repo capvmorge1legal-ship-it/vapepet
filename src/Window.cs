@@ -282,6 +282,43 @@ partial class VapePet
         Application.Exit();
     }
 
+    long petClickAt;
+    Point lastPetClick;
+    System.Windows.Forms.Timer petClickMenu;
+
+    bool HandlePetClick(Point point)
+    {
+        if (!LifeFree || me.Hidden || Math.Abs(point.X - me.X) > U(10) ||
+            point.Y < CatTop(me) || point.Y > Ground + U(3)) return false;
+        long now = Environment.TickCount64;
+        Size doubleClick = SystemInformation.DoubleClickSize;
+        if (petClickMenu != null && petClickMenu.Enabled && now - petClickAt <= SystemInformation.DoubleClickTime &&
+            Math.Abs(point.X - lastPetClick.X) <= doubleClick.Width && Math.Abs(point.Y - lastPetClick.Y) <= doubleClick.Height)
+        {
+            petClickMenu.Stop();
+            StartPetPose("flip", 30);
+            Jump(me, me.X, 0, U(15), 30, null);
+            return true;
+        }
+        petClickAt = now;
+        lastPetClick = point;
+        if (petClickMenu == null)
+        {
+            petClickMenu = new System.Windows.Forms.Timer { Interval = SystemInformation.DoubleClickTime };
+            petClickMenu.Tick += delegate
+            {
+                petClickMenu.Stop();
+                if (dragging || fsHidden) return;
+                PetPhrase("click");
+                ShowMenu(PointToScreen(lastPetClick));
+            };
+            FormClosed += delegate { petClickMenu.Dispose(); };
+        }
+        petClickMenu.Stop();
+        petClickMenu.Start();
+        return true;
+    }
+
     // ================= мышь =================
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -339,7 +376,7 @@ partial class VapePet
         mouseDown = false; dragging = false;
         if (wasDrag) { me.Phase = 1; me.T = 40; }
         else if (PanelClick(e.Location) || UsefulClick()) { }
-        else if (!SceneClick(e.Location)) ShowMenu(Cursor.Position);
+        else if (!SceneClick(e.Location) && !HandlePetClick(e.Location)) ShowMenu(Cursor.Position);
     }
 
     // ================= запуск =================

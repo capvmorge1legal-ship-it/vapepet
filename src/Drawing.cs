@@ -405,6 +405,8 @@ partial class VapePet
             return;
         }
         float ew = w * 0.74f, eh = h * 0.98f;
+        if (c == me && Math.Abs(lastMouse.X - Left - me.X) < U(42))
+            cx += Math.Clamp((lastMouse.X - Left - me.X) / U(35), -.5f, .5f) * c.Dir;
         using (SolidBrush b = new SolidBrush(dk)) g.FillEllipse(b, cx - ew / 2, cy - eh / 2, ew, eh);
         using (SolidBrush b = new SolidBrush(Color.FromArgb(150, c.IrisC))) g.FillPie(b, cx - ew * 0.36f, cy - eh * 0.2f, ew * 0.72f, eh * 0.62f, 20, 140);
         using (SolidBrush b = new SolidBrush(Color.White))

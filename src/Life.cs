@@ -162,6 +162,9 @@ partial class VapePet
                     if (petBrain.HoverTicks == 2 && petBrain.ActionCool == 0)
                     {
                         me.HappyT = Math.Max(me.HappyT, 24);
+                        parts.Add(new Particle { Kind = 3, Col = 'R', X = me.X, Y = CatTop(me),
+                            VY = -U(.3f), VX = U(.12f), Max = 42 });
+                        PetPhrase("click");
                         petBrain.ActionCool = 30 * 25;
                     }
                 }
