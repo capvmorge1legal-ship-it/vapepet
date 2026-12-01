@@ -83,6 +83,7 @@ partial class VapePet
                 if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_quick") quickWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_shared_width" && int.TryParse(val, out v)) sharedWidgetWidth = Math.Clamp(v, 205, 420);
                 if (k == "widget_row_position") widgetRowPosition = ParseWidgetPoint(val);
                 if (k == "widget_row_pinned") widgetRowPinned = val == "1";
                 if (k == "widget_row_vertical") widgetRowVertical = val == "1";
@@ -143,6 +144,7 @@ partial class VapePet
             sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
             sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
             sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos));
+            sl.Add("widget_shared_width=" + sharedWidgetWidth);
             sl.Add("widget_row_position=" + WidgetPoint(widgetRowPosition));
             sl.Add("widget_row_pinned=" + (widgetRowPinned ? "1" : "0"));
             sl.Add("widget_row_vertical=" + (widgetRowVertical ? "1" : "0"));

@@ -28,7 +28,7 @@
   <ItemGroup>
     <EmbeddedResource Include="phrases.json" LogicalName="VapePet.Phrases" />
     <EmbeddedResource Include="assets/ui/*.png" LogicalName="VapePet.UI.%(Filename)%(Extension)" />
-    <Compile Remove="bin/**;obj/**;dist/**" />
+    <Compile Remove="bin/**;obj/**;dist/**;tests/**" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

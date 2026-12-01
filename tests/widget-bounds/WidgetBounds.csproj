@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <VapePetAssembly Condition="'$(VapePetAssembly)' == ''">../../bin/Release/net10.0-windows10.0.19041.0/win-x64/VapePet.dll</VapePetAssembly>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VapePet"><HintPath>$(VapePetAssembly)</HintPath></Reference>
+  </ItemGroup>
+</Project>
