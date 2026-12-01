@@ -820,6 +820,19 @@ partial class VapePet
                 else { GraphicsState a2 = g.Save(); g.TranslateTransform(2, -45); g.RotateTransform(-sw * 22); g.TranslateTransform(-2, 45); NBlob(g, NEll(-4, -47, 12, 21), armC, ash, pen); g.Restore(a2); }
             }
         }
+        if (c == me && mode == 0 && pendingMode < 0 && dayOutfit == 6 && IsFreezing &&
+            !low && !c.Lying && !hold && !umb && !c.Cuffed && c.HappyT == 0 && c.AngryT == 0)
+        {
+            Color knit = Color.FromArgb(190, 113, 110), shade = Color.FromArgb(120, 81, 46, 67);
+            using var mittenOutline = new Pen(ink, 1.6f);
+            float y = -29 - bob;
+            if (view == 1) NBlob(g, NEll(-4 - sw * 5, y, 11, 9), knit, shade, mittenOutline);
+            else
+            {
+                NBlob(g, NEll(-29, y + sw * 2, 11, 9), knit, shade, mittenOutline);
+                NBlob(g, NEll(18, y - sw * 2, 11, 9), knit, shade, mittenOutline);
+            }
+        }
         g.Restore(ks);
         DrawPetHeadphones(g, c);
         if (umb) { g.TranslateTransform(0, -bob * NK); DrawUmbrella(g, c); }
