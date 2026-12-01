@@ -27,7 +27,7 @@ partial class VapePet
     uint lastInputStamp; Point lastMouse; float mouseSpeed;
     HashSet<string> saidToday = new HashSet<string>();
     string partyDay = "";
-    int nightOutfit = -1;   // -1 не знаем, 0 дневной, 1 ночной
+    int dayOutfit = -1, changingOutfit, nextOutfit;
 
     DateTime Now { get { return LifeFake && fakeNow != DateTime.MinValue ? fakeNow : DateTime.Now; } }
 
@@ -248,16 +248,45 @@ partial class VapePet
         wakeCool = 30 * 20;
     }
 
-    // наряд по времени: ночью пижама и колпак (только на прогулке в уголке)
     public void ApplyTimeOutfit()
     {
-        if (mode != 0) return;
-        int hh = Now.Hour; bool night = hh >= 23 || hh < 6;
-        int want = night ? 1 : 0;
-        if (want == nightOutfit) return;
-        nightOutfit = want;
-        if (night) { me.Outfit = 1; me.C1 = Color.FromArgb(150, 180, 228); me.Hat = 2; me.HatC = Color.FromArgb(120, 150, 214); }
-        else { me.Outfit = 1; me.C1 = Color.FromArgb(40, 42, 56); if (me.Hat == 2) me.Hat = 0; }
+        if (mode != 0 || pendingMode >= 0)
+        {
+            dayOutfit = -1;
+            changingOutfit = 0;
+            return;
+        }
+        if (changingOutfit > 0)
+        {
+            if (--changingOutfit == 9) DressCat(nextOutfit);
+            return;
+        }
+        if (!LifeFree || tick % 15 != 0) return;
+        int hour = Now.Hour;
+        bool night = forceNight == 1 || (forceNight < 0 && (hour >= 23 || hour < 6));
+        int outfit = night ? 1 : WxActive && IsRain ? 7 : WxActive && wxTemp < petOptions.Frost ? 6
+            : WxActive && wxTemp < petOptions.Cold ? 5 : WxActive && wxTemp > petOptions.Hot ? 3
+            : WxActive && wxTemp <= petOptions.Cool ? 4 : hour >= 18 ? 2 : 0;
+        if (outfit == dayOutfit) return;
+        nextOutfit = outfit;
+        changingOutfit = 18;
+    }
+
+    void DressCat(int outfit)
+    {
+        dayOutfit = outfit;
+        (me.Outfit, me.C1, me.Hat) = outfit switch
+        {
+            1 => (1, Color.FromArgb(150, 180, 228), 3),
+            2 or 4 => (1, Color.FromArgb(132, 89, 73), 0),
+            3 => (7, Color.FromArgb(243, 163, 99), 1),
+            5 => (9, Color.FromArgb(88, 125, 150), 2),
+            6 => (10, Color.FromArgb(136, 83, 106), 2),
+            7 => (12, Color.FromArgb(221, 175, 87), 0),
+            _ => (1, Color.FromArgb(40, 42, 56), 0)
+        };
+        me.HatC = outfit == 1 ? Color.FromArgb(120, 150, 214) : Color.FromArgb(197, 98, 91);
+        me.C2 = Color.FromArgb(228, 213, 180);
     }
 
     void TimeOfDay(DateTime now)

@@ -42,7 +42,7 @@ partial class VapePet
             case 2: me.Outfit = 1; me.C1 = Color.FromArgb(70, 80, 110); me.Hat = 1; me.HatC = Color.FromArgb(220, 60, 70); me.HatBack = true; break;
             case 3: me.Outfit = 6; me.C1 = Color.FromArgb(70, 110, 190); me.Hat = 4; break;
             case 4: me.Outfit = 7; me.C1 = Color.FromArgb(40, 170, 190); me.C2 = Color.FromArgb(255, 230, 110); me.Glasses = true; break;
-            default: me.Outfit = 1; me.C1 = Color.FromArgb(40, 42, 56); nightOutfit = -1; break;
+            default: me.Outfit = 1; me.C1 = Color.FromArgb(40, 42, 56); dayOutfit = -1; break;
         }
     }
 
@@ -102,7 +102,7 @@ partial class VapePet
         }
 
         UpdateWeather();
-        try { LifeStep(); LifeTimers(); if (tick % 30 == 0) ApplyTimeOutfit(); } catch (Exception ex) { GuardLog("жизнь котика", ex); }
+        try { LifeStep(); LifeTimers(); ApplyTimeOutfit(); } catch (Exception ex) { GuardLog("жизнь котика", ex); }
         try { UsefulStep(); } catch (Exception ex) { GuardLog("полезное", ex); }
         try { if (!clipInited) { clipInited = true; ClipInit(); } NetTick(); PanelTick(); StockCacheTick(); BigTick(); } catch (Exception ex) { GuardLog("сеть/буфер", ex); }
         UpdateMedia();

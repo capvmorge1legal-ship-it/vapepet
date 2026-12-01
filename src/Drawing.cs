@@ -687,6 +687,11 @@ partial class VapePet
         float shx = c.Shake > 0 ? (float)Math.Sin(tick * 2.1) * U(0.6f) : 0;
         g.TranslateTransform(c.X + shx, Ground - c.Y);
         g.ScaleTransform(c.Dir * u * c.Scale, u * c.Scale);
+        if (c == me && changingOutfit > 0)
+        {
+            float change = 1 - Math.Abs(changingOutfit - 9) / 9f;
+            g.ScaleTransform(1 + .10f * change, 1 - .18f * change);
+        }
         if (c.Lying) { g.TranslateTransform(0, -4.2f); g.RotateTransform(90); }
         if (low) g.TranslateTransform(0, 3.5f);
 
