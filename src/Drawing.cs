@@ -669,6 +669,15 @@ partial class VapePet
             if (IsFreezing && c.Hat == 0 && c.Outfit != 10 && c.Outfit != 11) { c.Hat = 2; Color[] hc = { Color.FromArgb(220, 60, 70), Color.FromArgb(60, 120, 220), Color.FromArgb(250, 190, 60), Color.FromArgb(70, 170, 110), Color.FromArgb(170, 100, 220) }; c.HatC = hc[Math.Abs(c.Id) % hc.Length]; }
             DrawHat(g, c);
             c.Hat = hatSave; c.HatC = hatCSave;
+            if (c == me && mode == 0 && pendingMode < 0 && WxActive && wxIsDay &&
+                wxCode == 0 && wxTemp > petOptions.Cool && wxTemp <= petOptions.Hot && !c.Lying && curView != 2)
+            {
+                using var lens = new SolidBrush(Color.FromArgb(230, 60, 48, 65));
+                using var bridge = new Pen(lens, .55f);
+                g.FillEllipse(lens, -3.2f, -20.3f, 3.8f, 2.8f);
+                g.FillEllipse(lens, 1.6f, -20.3f, 3.8f, 2.8f);
+                g.DrawLine(bridge, .3f, -19.2f, 1.8f, -19.2f);
+            }
             if (c == me && musicT > 0)
             {
                 using (Pen hp = new Pen(Color.FromArgb(40, 40, 48), 0.8f)) g.DrawArc(hp, -4.6f, -26.0f, 11.0f, 11.0f, 195, 150);
@@ -689,6 +698,8 @@ partial class VapePet
 
         GraphicsState st = g.Save();
         float shx = c.Shake > 0 ? (float)Math.Sin(tick * 2.1) * U(0.6f) : 0;
+        if (c == me && mode == 0 && dayOutfit == 6 && !c.Lying)
+            shx += (float)Math.Sin(tick * 1.2) * U(.22f);
         g.TranslateTransform(c.X + shx, Ground - c.Y);
         g.ScaleTransform(c.Dir * u * c.Scale, u * c.Scale);
         ApplyPetPose(g, c);

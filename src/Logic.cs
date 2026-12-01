@@ -284,6 +284,7 @@ partial class VapePet
     void UpdateWalk()
     {
         if (dragging) { me.Walking = false; return; }
+        if (activePetEvent != null) return;
         if (sleeping || coffeeT > 0 || yawnT > 0) { me.Walking = false; return; }
         if (musicT > 0 || movieT > 0 || aiBusy)
         {

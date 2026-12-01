@@ -11,7 +11,7 @@ partial class VapePet
         new("sled", "snow", 4, 110), new("board", "snow", 3, 110), new("snowman", "snow", 3, 160),
         new("snowball", "snow", 2, 70), new("angel", "snow", 2, 120), new("flakes", "snow", 2, 75),
         new("lounger", "sun", 3, 135), new("cocktail", "sun", 3, 95), new("cream", "sun", 2, 100),
-        new("hose", "heat", 3, 105), new("tub", "heat", 3, 130), new("icecream", "heat", 3, 115),
+        new("hose", "heat", 3, 105), new("tub", "heat", 3, 130), new("icecream", "heat", 3, 115), new("fan", "heat", 3, 100),
         new("puddle", "rain", 4, 90), new("boat", "rain", 3, 120), new("umbrella", "rain", 3, 120),
         new("umbrella", "storm", 5, 120), new("hat", "wind", 4, 95), new("against", "wind", 3, 90),
         new("look", "fog", 3, 90), new("torch", "fog", 4, 110), new("tea", "night", 3, 115)
@@ -21,7 +21,7 @@ partial class VapePet
     string petPose;
     long nextPetEventAt;
     readonly Dictionary<string, long> eventCooldowns = new();
-    float eventAim;
+    float eventAim, petEventStartX;
 
     bool CanPlayPetEvent => LifeFree && !me.Hidden && !me.Lying && !me.Walking &&
         !me.Sitting && !sleeping && !MenuOpen && !fsHidden && coffeeT == 0 && yawnT == 0 && petPoseTime == 0;
@@ -33,6 +33,13 @@ partial class VapePet
         {
             if (!CanPlayPetEvent || !petOptions.WeatherReactions || ++petEventAge >= activePetEvent.Duration)
                 activePetEvent = null;
+            else if (activePetEvent.Name is "sled" or "board" or "against")
+            {
+                float travel = activePetEvent.Name == "against" ? 9 : 26;
+                float progress = petEventAge / (float)activePetEvent.Duration;
+                me.X = me.TX = Math.Clamp(petEventStartX + me.Dir * U(travel) * progress,
+                    U(12), Math.Max(U(12), Width - U(12)));
+            }
             return;
         }
         if (tick % 15 != 0 || !petOptions.WeatherReactions || !WxActive || !CanPlayPetEvent || changingOutfit > 0) return;
@@ -55,6 +62,7 @@ partial class VapePet
             if (choice >= 0) continue;
             activePetEvent = item;
             petEventAge = 0;
+            petEventStartX = me.X;
             eventAim = Math.Clamp(PointToClient(System.Windows.Forms.Cursor.Position).X - me.X, -U(37), U(37));
             int min = Math.Clamp(petOptions.EventMinMinutes, 1, 120);
             int max = Math.Clamp(petOptions.EventMaxMinutes, min, 120);
@@ -152,6 +160,9 @@ partial class VapePet
             case "hose":
                 g.DrawArc(edge,x-7*d,paw.Y-2*d,9*d,10*d,270,190);
                 for(int i=0;i<6;i++) g.FillEllipse(ice,x+i*d,paw.Y-(1+i*.7f+swing)*d,1.3f*d,1.3f*d);
+                break;
+            case "fan":
+                g.FillPie(accent, x - 5*d, paw.Y - 7*d, 10*d, 10*d, 180+swing*24, 160);
                 break;
             case "hat":
                 g.FillEllipse(accent, x + swing*5*d,paw.Y-9*d-6*d*Math.Abs(swing),5*d,3*d);

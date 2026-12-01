@@ -397,8 +397,8 @@ partial class VapePet
     bool IsRain { get { int c = wxCode; return WxActive && ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95); } }
     bool IsFog { get { return WxActive && (wxCode == 45 || wxCode == 48); } }
     bool IsStorm { get { return WxActive && wxCode >= 95; } }
-    bool IsCold { get { return WxActive && wxTemp < 5; } }
-    bool IsFreezing { get { return WxActive && wxTemp < -5; } }
+    bool IsCold { get { return WxActive && wxTemp < petOptions.Cold; } }
+    bool IsFreezing { get { return WxActive && wxTemp < petOptions.Frost; } }
     int PrecipLevel
     {
         get

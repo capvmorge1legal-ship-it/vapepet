@@ -54,7 +54,7 @@ partial class VapePet
 
     string WeatherPhraseCategory()
     {
-        if (forceNight == 1) return "night";
+        if (forceNight == 1 || (forceNight < 0 && WxActive && !wxIsDay)) return "night";
         if (!WxActive) return "time";
         if (IsStorm) return "storm";
         if (IsRain) return "rain";
