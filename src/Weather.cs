@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -21,6 +22,10 @@ partial class VapePet
     DateTime wxSunrise = DateTime.MinValue, wxSunset = DateTime.MinValue;
     int lastWxFetchTick = -100000, thunderT, nextThunder = 300;
     bool widgetUiMigrated333;
+    bool wxAutoCity = true;
+    string forcedWeather, liveWeather;
+    record WeatherCache(double Lat, double Lon, string Response);
+    static string WeatherCachePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_weather.json");
     float forceNight = -1; // для отладки
     List<float[]> clouds = new List<float[]>(), fogBanks = new List<float[]>();
 
@@ -54,7 +59,8 @@ partial class VapePet
                 if (k == "pet_affection") petBrain.Affection = PetStat(val, 20f);
                 if (k == "pet_boredom") petBrain.Boredom = PetStat(val, 10f);
                 if (k == "pet_energy") petBrain.Energy = PetStat(val, 85f);
-                if (k == "city" && val.Length > 0) wxCity = val;
+                if (k == "city" && val.Length > 0) { wxCity = val; wxAutoCity = false; }
+                if (k == "weather_auto_city") wxAutoCity = val == "1";
                 if (k == "lat") double.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out wxLat);
                 if (k == "lon") double.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out wxLon);
                 if (k == "weather") wxShow = val != "0";
@@ -122,7 +128,7 @@ partial class VapePet
         try
         {
             List<string> sl = new List<string>(new string[] {
-                "size=" + sizeIdx, "city=" + wxCity,
+                "size=" + sizeIdx, "city=" + wxCity, "weather_auto_city=" + (wxAutoCity ? "1" : "0"),
                 "pet_curiosity=" + petBrain.Curiosity.ToString(CultureInfo.InvariantCulture), "pet_playfulness=" + petBrain.Playfulness.ToString(CultureInfo.InvariantCulture), "pet_sociability=" + petBrain.Sociability.ToString(CultureInfo.InvariantCulture), "pet_laziness=" + petBrain.Laziness.ToString(CultureInfo.InvariantCulture), "pet_timidity=" + petBrain.Timidity.ToString(CultureInfo.InvariantCulture), "pet_affection=" + petBrain.Affection.ToString(CultureInfo.InvariantCulture), "pet_boredom=" + petBrain.Boredom.ToString(CultureInfo.InvariantCulture), "pet_energy=" + petBrain.Energy.ToString(CultureInfo.InvariantCulture),
                 "lat=" + wxLat.ToString(CultureInfo.InvariantCulture), "lon=" + wxLon.ToString(CultureInfo.InvariantCulture),
                 "weather=" + (wxShow ? "1" : "0"), "roam=" + (interfacePlay ? "1" : "0"), "party=" + partyDay, "fright=" + frightLevel, "dl=" + (dlWatch ? "1" : "0"), "notes=" + (dodgeNotes ? "1" : "0"), "money=" + money, "ai_format=" + aiFormat, "ai_url=" + aiUrl, "ai_model=" + aiModel, "ai_key=" + Seal(aiKey), "ai_voice=" + (aiVoice ? "1" : "0"), "voice_clone=" + (cloneVoice ? "1" : "0"), "voice_dir=" + voiceDir
@@ -202,22 +208,110 @@ partial class VapePet
 
     void FetchWeather()
     {
-        if (wxBusy) return;
+        if (wxBusy || IsDisposed) return;
         wxBusy = true; lastWxFetchTick = tick;
         double lat = wxLat, lon = wxLon;
+        bool locate = wxAutoCity && liveWeather == null;
+        if (liveWeather == null)
+        {
+            try
+            {
+                var cache = JsonSerializer.Deserialize<WeatherCache>(File.ReadAllText(WeatherCachePath));
+                if (cache != null && cache.Lat == lat && cache.Lon == lon)
+                {
+                    if (forcedWeather == null) ParseWeather(cache.Response);
+                    liveWeather = cache.Response;
+                }
+            }
+            catch { }
+        }
         ThreadPool.QueueUserWorkItem(delegate
         {
             try
             {
+                string city = null;
+                if (locate)
+                {
+                    try
+                    {
+                        using var location = JsonDocument.Parse(HttpT("https://ipwho.is/?lang=ru", 4500, Encoding.UTF8));
+                        var data = location.RootElement;
+                        if (data.GetProperty("success").GetBoolean())
+                        {
+                            city = data.GetProperty("city").GetString();
+                            lat = data.GetProperty("latitude").GetDouble();
+                            lon = data.GetProperty("longitude").GetDouble();
+                        }
+                    }
+                    catch { }
+                }
                 string url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.ToString(CultureInfo.InvariantCulture) +
                     "&longitude=" + lon.ToString(CultureInfo.InvariantCulture) +
                     "&current=temperature_2m,apparent_temperature,weather_code,cloud_cover,wind_speed_10m,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max&timezone=auto&forecast_days=4&wind_speed_unit=ms";
-                ParseWeather(Http(url));
-                wxErr = null;
+                string json = Http(url);
+                BeginInvoke((Action)delegate
+                {
+                    try
+                    {
+                        if (forcedWeather == null) ParseWeather(json);
+                        liveWeather = json;
+                        if (!string.IsNullOrWhiteSpace(city) && wxAutoCity)
+                        {
+                            wxCity = city; wxLat = lat; wxLon = lon; SaveSettings(); UpdateWeatherMenu();
+                        }
+                        wxErr = null;
+                        File.WriteAllText(WeatherCachePath, JsonSerializer.Serialize(new WeatherCache(lat, lon, json)));
+                        HudChanged();
+                    }
+                    catch { }
+                    finally { wxBusy = false; }
+                });
             }
-            catch (Exception ex) { bool first = wxErr == null; wxErr = ex.Message; if (first && mode == 0 && wxShow) houstonPending = true; }
-            wxBusy = false;
+            catch
+            {
+                try { BeginInvoke((Action)delegate { wxBusy = false; if (!wxOk) wxErr = "Нет данных о погоде"; }); }
+                catch (InvalidOperationException) { }
+            }
         });
+    }
+
+    ToolStripMenuItem ForcedWeatherMenu()
+    {
+        var menu = new ToolStripMenuItem("Принудительная погода");
+        menu.DropDownItems.Add("Реальная погода", null, delegate { SetForcedWeather(null); });
+        foreach (string name in new[] { "Солнце", "Жара", "Холод", "Дождь", "Снег", "Гроза", "Ветер", "Туман", "Ночь" })
+            menu.DropDownItems.Add(name, null, delegate { SetForcedWeather(name); });
+        return menu;
+    }
+
+    void SetForcedWeather(string name)
+    {
+        forcedWeather = name;
+        forceNight = name == null ? -1 : name == "Ночь" ? 1 : 0;
+        parts.RemoveAll(p => p.Kind == 6 || p.Kind == 7);
+        clouds.Clear(); fogBanks.Clear(); thunderT = 0;
+        if (name == null)
+        {
+            wxOk = false;
+            if (liveWeather != null) ParseWeather(liveWeather);
+            else FetchWeather();
+        }
+        else
+        {
+            (wxTemp, wxCode, wxWind) = name switch
+            {
+                "Жара" => (31f, 0, 2f), "Холод" => (-14f, 1, 3f),
+                "Дождь" => (11f, 63, 3f), "Снег" => (-4f, 73, 2f),
+                "Гроза" => (14f, 95, 8f), "Ветер" => (12f, 2, 13f),
+                "Туман" => (9f, 45, 1f), "Ночь" => (13f, 0, 1f),
+                _ => (21f, 0, 2f)
+            };
+            wxFeels = wxTemp - wxWind / 2;
+            wxCloud = wxCode == 0 ? 0 : 80;
+            wxIsDay = name != "Ночь"; wxOk = true;
+            if (name == "Гроза") nextThunder = 20;
+        }
+        HudChanged();
     }
 
     void ParseWeather(string json)
@@ -265,6 +359,7 @@ partial class VapePet
                 wxLat = JNum(r, "latitude", (float)wxLat); wxLon = JNum(r, "longitude", (float)wxLon);
                 Match nm = Regex.Match(r, "\"name\"\\s*:\\s*\"([^\"]+)\"");
                 wxCity = nm.Success ? nm.Groups[1].Value : name;
+                wxAutoCity = false; liveWeather = null;
                 SaveSettings(); UpdateWeatherMenu();
                 wxOk = false; FetchWeather();
             }
@@ -281,7 +376,7 @@ partial class VapePet
 
     int wxPeekT; volatile bool houstonPending;
     bool WxVisible { get { return wxShow && ((mode == 0 && pendingMode < 0) || (pendingMode == 0) || wxPeekT > 0); } }
-    bool WxActive { get { return WxVisible && wxOk; } }
+    bool WxActive { get { return (forcedWeather != null || wxShow) && wxOk; } }
     bool IsSnow { get { int c = wxCode; return WxActive && ((c >= 71 && c <= 77) || c == 85 || c == 86); } }
     bool IsRain { get { int c = wxCode; return WxActive && ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95); } }
     bool IsFog { get { return WxActive && (wxCode == 45 || wxCode == 48); } }
@@ -336,7 +431,7 @@ partial class VapePet
 
     void UpdateWeather()
     {
-        int wxInterval = (wxOk && wxErr == null) ? 30 * 60 * 15 : 30 * 60;
+        int wxInterval = 30 * 60 * 25;
         if (tick - lastWxFetchTick > wxInterval && wxShow) FetchWeather();
         if (!WxActive) { clouds.Clear(); return; }
         float wind = Math.Max(-4, Math.Min(4, wxWind)) * 0.12f * u;

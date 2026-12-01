@@ -391,7 +391,7 @@ public partial class VapePet : Form
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.PowerModeChanged += delegate { needReset = 3; };
         timer.Start();
-        if (wxShow) FetchWeather();
+        Shown += delegate { if (wxShow) FetchWeather(); };
     }
 
     // Previous simulation positions are used only for presentation, never for decisions.
