@@ -620,6 +620,7 @@ partial class VapePet
 
     void Say(string t, float x, float y, char col)
     {
+        if (fsHidden) return;
         // кот гуляет по окнам — его слова говорит он сам, а не пустой уголок
         if (roaming && me.Hidden && Math.Abs(x - me.X) < U(30)) { rSay = t; rSayT = 50 + t.Length * 2; return; }
         foreach (FText o in texts)

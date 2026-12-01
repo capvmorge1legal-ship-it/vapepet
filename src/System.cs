@@ -60,6 +60,8 @@ partial class VapePet
         {
             try { if (roaming) EndRoam(); } catch { }
             try { if (chasing) EndChase(); } catch { }
+            activePetEvent = null; petPoseTime = 0;
+            texts.Clear();
             ShowWindow(Handle, 0);
             HideFloatingWidgets();
         }

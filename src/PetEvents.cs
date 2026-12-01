@@ -24,7 +24,7 @@ partial class VapePet
     float eventAim;
 
     bool CanPlayPetEvent => LifeFree && !me.Hidden && !me.Lying && !me.Walking &&
-        !me.Sitting && !sleeping && !MenuOpen && !fsHidden && coffeeT == 0 && yawnT == 0;
+        !me.Sitting && !sleeping && !MenuOpen && !fsHidden && coffeeT == 0 && yawnT == 0 && petPoseTime == 0;
 
     void TickPetEvents()
     {
