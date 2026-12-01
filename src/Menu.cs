@@ -30,6 +30,7 @@ partial class VapePet
                 g.DrawString(glyph, f, br, new RectangleF(0, 1, 36, 36), sf);
             }
         }
+        b.Tag = glyph;
         return b;
     }
 
@@ -76,6 +77,7 @@ partial class VapePet
                 g.DrawString(glyph, f, br, new RectangleF(0, 1.5f, 40, 40), sf);
             }
         }
+        b.Tag = glyph;
         return b;
     }
 
@@ -333,7 +335,7 @@ partial class VapePet
         sets.DropDownItems.Add(ai);
 
         sets.DropDownItems.Add(MenuHeader("Интеграции"));
-        sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", Badge("⌕", Color.FromArgb(70, 170, 100)), delegate { MsTokenDialog(); }));
+        sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", Badge("▦", Color.FromArgb(70, 170, 100)), delegate { MsTokenDialog(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Показать все виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ShowAllWidgets(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Собрать / разъединить виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ToggleWidgetRow(null); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Сбросить расположение виджетов", Badge("⌂", Color.FromArgb(110, 118, 140)), delegate { ResetWidgetLayout(); }));
@@ -356,8 +358,8 @@ partial class VapePet
 
         // --- порядок верхнего уровня
         int at = menu.Items.IndexOf(askBox) + 1;
-        ToolStripLabel stHead = new ToolStripLabel("Остаток в МойСклад — название и Enter");
-        stHead.ForeColor = Color.FromArgb(120, 200, 140); stHead.Font = new Font("Segoe UI", 9f, FontStyle.Bold); stHead.Image = Badge("⌕", Color.FromArgb(70, 170, 100));
+        ToolStripLabel stHead = new ToolStripLabel("МойСклад");
+        stHead.ForeColor = Color.FromArgb(120, 200, 140); stHead.Font = new Font("Segoe UI", 9f, FontStyle.Bold); stHead.Image = Badge("▦", Color.FromArgb(70, 170, 100));
         ToolStripTextBox stBox = new ToolStripTextBox();
         stBox.AutoSize = false; stBox.Size = new Size(300, 28); stBox.BackColor = Color.FromArgb(56, 60, 76); stBox.ForeColor = Color.White;
         stBox.BorderStyle = BorderStyle.FixedSingle; stBox.Font = new Font("Segoe UI", 10.5f); stBox.Margin = new Padding(6, 2, 6, 4);

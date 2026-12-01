@@ -27,6 +27,7 @@ partial class VapePet
         CloseMenu();
         PrepareContextMenu();
         catMenu.ShowAt(new Rectangle(at.X, at.Y, 0, 0), false);
+        lmbWasDown = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
         menuAwaySince = DateTime.MinValue;
     }
 
@@ -42,7 +43,7 @@ partial class VapePet
     // клик мимо меню — закрыть; меню долго без внимания — тоже закрыть
     void MenuWatch()
     {
-        if (!MenuOpen) { lmbWasDown = (GetAsyncKeyState(0x01) & 0x8000) != 0; return; }
+        if (!MenuOpen) return;
         bool down = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
         Point p = Cursor.Position;
         bool inside = catMenu.TreeContains(p);
@@ -79,6 +80,54 @@ partial class VapePet
         return mi != null && mi.DropDownItems.Count > 0;
     }
 
+    sealed class MenuPalette
+    {
+        public readonly Color Background, Card, Border, Text, Muted, Hover, Accent, Green;
+        public MenuPalette(bool light)
+        {
+            Background = light ? Color.FromArgb(249, 240, 224) : Color.FromArgb(42, 33, 29);
+            Card = light ? Color.FromArgb(255, 248, 236) : Color.FromArgb(57, 44, 38);
+            Border = light ? Color.FromArgb(205, 182, 152) : Color.FromArgb(107, 80, 65);
+            Text = light ? Color.FromArgb(71, 49, 39) : Color.FromArgb(249, 232, 210);
+            Muted = light ? Color.FromArgb(105, 77, 62) : Color.FromArgb(207, 178, 158);
+            Hover = light ? Color.FromArgb(245, 221, 193) : Color.FromArgb(83, 57, 43);
+            Accent = light ? Color.FromArgb(151, 64, 25) : Color.FromArgb(227, 153, 95);
+            Green = light ? Color.FromArgb(67, 105, 68) : Color.FromArgb(155, 183, 130);
+        }
+    }
+
+    static MenuPalette SystemMenuPalette()
+    {
+        try
+        {
+            const string key = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+            return new MenuPalette(Microsoft.Win32.Registry.GetValue(key, "AppsUseLightTheme", 1) is not 0);
+        }
+        catch { return new MenuPalette(true); }
+    }
+
+    MenuPalette menuLook = SystemMenuPalette();
+    readonly Dictionary<(string Symbol, int Size, Color Color), Bitmap> flatMenuIcons = new();
+
+    void DrawFlatMenuIcon(Graphics g, string symbol, Rectangle bounds, Color color)
+    {
+        var key = (symbol, bounds.Width, color);
+        if (!flatMenuIcons.TryGetValue(key, out var bitmap))
+        {
+            bitmap = new Bitmap(bounds.Width, bounds.Width, PixelFormat.Format32bppPArgb);
+            using (Graphics target = Graphics.FromImage(bitmap))
+            using (Font font = new Font("Segoe UI Symbol", bounds.Width * .78f, GraphicsUnit.Pixel))
+            using (SolidBrush brush = new SolidBrush(color))
+            using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                target.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                target.DrawString(symbol, font, brush, new Rectangle(0, 0, bitmap.Width, bitmap.Height), center);
+            }
+            flatMenuIcons.Add(key, bitmap);
+        }
+        g.DrawImageUnscaled(bitmap, bounds.Location);
+    }
+
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
     class CatMenu : Form
@@ -89,9 +138,10 @@ partial class VapePet
             public Rectangle R; public TextBox Box; public string Hint; public string[] Path;
         }
 
-        static readonly Color Bg1 = Color.FromArgb(25, 32, 48), Bg2 = Color.FromArgb(15, 20, 31), Edge = Color.FromArgb(73, 92, 120);
-        static readonly Color TextC = Color.FromArgb(241, 245, 250), DimC = Color.FromArgb(151, 165, 186), HiText = Color.FromArgb(255, 222, 180);
-        static readonly Color HiBg = Color.FromArgb(72, 48, 32), FieldBg = Color.FromArgb(31, 40, 58);
+        Color Bg2 => p.menuLook.Background;
+        Color TextC => p.menuLook.Text;
+        Color DimC => p.menuLook.Muted;
+        Color FieldBg => p.menuLook.Card;
 
         readonly VapePet p;
         readonly ToolStripItemCollection items;
@@ -113,8 +163,8 @@ partial class VapePet
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             KeyPreview = true; DoubleBuffered = true; BackColor = Bg2; AutoScaleMode = AutoScaleMode.None;
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
-            fItem = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI Semibold", S(10), FontStyle.Bold, GraphicsUnit.Pixel);
-            fLabel = new Font("Segoe UI Semibold", S(12), FontStyle.Bold, GraphicsUnit.Pixel); fBox = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel);
+            fItem = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI", S(12), FontStyle.Bold, GraphicsUnit.Pixel);
+            fLabel = new Font("Segoe UI", S(12), FontStyle.Bold, GraphicsUnit.Pixel); fBox = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel);
             Font = fItem;
             hoverT.Interval = 130; hoverT.Tick += delegate { hoverT.Stop(); SyncChild(); };
             BuildRows();
@@ -198,11 +248,11 @@ partial class VapePet
         {
             switch (r.Kind)
             {
-                case 1: return S(12);
-                case 2: return S(r.Hint == "#found" ? 28 : 30);
-                case 3: return S(28);
-                case 4: return S(44);
-                default: return S(42);
+                case 1: return S(8);
+                case 2: return S(24);
+                case 3: return S(24);
+                case 4: return S(36);
+                default: return S(32);
             }
         }
 
@@ -225,9 +275,17 @@ partial class VapePet
                 else if (r.Kind == 2) w = Math.Max(w, S(30) + TextRenderer.MeasureText(HeadText(r), fHead).Width);
             }
             w = Math.Min(w, S(IsRoot ? 390 : 520));
-            int y = S(7);
-            foreach (Row r in rows) { int h = RowH(r); r.R = new Rectangle(S(5), y, w - S(10), h); y += h; }
-            Size = new Size(w, y + S(7));
+            int y = S(8);
+            int available = Screen.FromPoint(anchor.Location).WorkingArea.Height - S(16);
+            int ideal = 0;
+            foreach (Row row in rows) ideal += RowH(row);
+            float compact = Math.Min(1f, available / (float)Math.Max(1, ideal));
+            foreach (Row row in rows)
+            {
+                int height = Math.Max(1, (int)(RowH(row) * compact));
+                row.R = new Rectangle(S(8), y, w - S(16), height); y += height;
+            }
+            Size = new Size(w, y + S(8));
             foreach (Row r in rows) if (r.Kind == 4) PlaceBox(r);
             ApplyShape();
         }
@@ -242,7 +300,7 @@ partial class VapePet
             if (r.Box == null)
             {
                 TextBox b = new TextBox();
-                b.BorderStyle = BorderStyle.None; b.BackColor = FieldBg; b.ForeColor = Color.White; b.Font = fBox;
+                b.BorderStyle = BorderStyle.None; b.BackColor = FieldBg; b.ForeColor = TextC; b.Font = fBox;
                 b.Text = host.Text;
                 b.KeyDown += delegate (object o, KeyEventArgs e) { BoxKey(r, e); };
                 if (searchHost == null || searchHost == host)
@@ -294,7 +352,7 @@ partial class VapePet
             roundedByDwm = DwmSetWindowAttribute(Handle, 33, ref pref, 4) == 0;
             if (!roundedByDwm)
             {
-                using (GraphicsPath gp = RoundRect(0, 0, Width, Height, S(9))) Region = new Region(gp);
+                using (GraphicsPath gp = RoundRect(0, 0, Width, Height, S(15))) Region = new Region(gp);
             }
         }
 
@@ -490,16 +548,12 @@ partial class VapePet
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Color.FromArgb(28, 34, 48), Color.FromArgb(17, 22, 33), 90f)) g.FillRectangle(b, ClientRectangle);
-            // reference-style dual neon edge, restrained rather than glowing everywhere
-            using (GraphicsPath frame = RoundRect(S(1), S(1), Width - S(2), Height - S(2), S(13)))
-            {
-                using (Pen edge = new Pen(Color.FromArgb(100, 88, 101, 124), S(1))) g.DrawPath(edge, frame);
-            }
-            using (Pen cyan = new Pen(Color.FromArgb(205, MenuTeal), S(1.4f))) { cyan.StartCap = cyan.EndCap = LineCap.Round; g.DrawLine(cyan, S(14), S(2), Width / 2 - S(4), S(2)); g.DrawLine(cyan, S(2), Height - S(58), S(2), Height - S(18)); }
-            using (Pen orange = new Pen(Color.FromArgb(205, MenuAc), S(1.4f))) { orange.StartCap = orange.EndCap = LineCap.Round; g.DrawLine(orange, Width / 2 + S(4), S(2), Width - S(14), S(2)); g.DrawLine(orange, Width - S(2), S(18), Width - S(2), S(62)); }
-            using (SolidBrush spray = new SolidBrush(Color.FromArgb(60, MenuTeal))) { g.FillEllipse(spray, Width - S(42), S(12), S(4), S(4)); g.FillEllipse(spray, Width - S(30), S(18), S(3), S(3)); }
-            for (int i = 0; i < rows.Count; i++) DrawRow(g, rows[i], i == hover || (Child != null && childOf != null && rows[i].Item == childOf && rows[i].Hint == null));
+            using (var fill = new SolidBrush(Bg2)) g.FillRectangle(fill, e.ClipRectangle);
+            using (var frame = RoundRect(S(1), S(1), Width - S(2), Height - S(2), S(15)))
+            using (var edge = new Pen(p.menuLook.Border)) g.DrawPath(edge, frame);
+            for (int i = 0; i < rows.Count; i++)
+                if (e.ClipRectangle.IntersectsWith(rows[i].R))
+                    DrawRow(g, rows[i], i == hover || (Child != null && childOf != null && rows[i].Item == childOf && rows[i].Hint == null));
         }
 
         void DrawRow(Graphics g, Row r, bool hot)
@@ -508,16 +562,16 @@ partial class VapePet
             switch (r.Kind)
             {
                 case 1:
-                    using (Pen pen = new Pen(Color.FromArgb(54, 73, 95))) g.DrawLine(pen, R.X + S(10), R.Y + R.Height / 2, R.Right - S(10), R.Y + R.Height / 2);
+                    using (Pen pen = new Pen(p.menuLook.Border)) g.DrawLine(pen, R.X + S(10), R.Y + R.Height / 2, R.Right - S(10), R.Y + R.Height / 2);
                     return;
                 case 2:
-                    TextRenderer.DrawText(g, HeadText(r), fHead, new Rectangle(R.X + S(12), R.Y + S(8), R.Width - S(16), R.Height - S(8)), r.Hint == "#found" ? MenuAc : DimC, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix);
+                    TextRenderer.DrawText(g, HeadText(r), fHead, new Rectangle(R.X + S(12), R.Y + S(8), R.Width - S(16), R.Height - S(8)), r.Hint == "#found" ? p.menuLook.Accent : DimC, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix);
                     return;
                 case 3:
                     {
                         int ix = R.X + S(10);
                         if (r.Item.Image != null) { DrawIcon(g, r.Item.Image, new Rectangle(ix, R.Y + (R.Height - S(18)) / 2, S(18), S(18))); }
-                        Color c = r.Item.ForeColor.A > 0 ? r.Item.ForeColor : TextC;
+                        Color c = TextC;
                         TextRenderer.DrawText(g, Clean(r.Item.Text), fLabel, new Rectangle(ix + S(24), R.Y, R.Width - S(40), R.Height), c, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
                         return;
                     }
@@ -527,8 +581,8 @@ partial class VapePet
                         bool focus = r.Box != null && r.Box.Focused;
                         using (GraphicsPath gp = RoundRect(f.X, f.Y, f.Width, f.Height, S(7)))
                         {
-                            using (LinearGradientBrush b = new LinearGradientBrush(f, Color.FromArgb(38, 49, 70), FieldBg, 90f)) g.FillPath(b, gp);
-                            using (Pen pen = new Pen(focus ? MenuAc : Color.FromArgb(78, 99, 126), focus ? 1.8f : 1f)) g.DrawPath(pen, gp);
+                            using (SolidBrush b = new SolidBrush(FieldBg)) g.FillPath(b, gp);
+                            using (Pen pen = new Pen(focus ? p.menuLook.Accent : p.menuLook.Border, focus ? 1.8f : 1f)) g.DrawPath(pen, gp);
                         }
                         return;
                     }
@@ -537,22 +591,22 @@ partial class VapePet
             bool en = r.Item.Enabled;
             if (hot && en)
             {
-                using (GraphicsPath gp = RoundRect(R.X, R.Y + 1, R.Width, R.Height - 2, S(7)))
-                using (LinearGradientBrush b = new LinearGradientBrush(R, Color.FromArgb(92, 59, 34), Color.FromArgb(44, 39, 38), 0f)) g.FillPath(b, gp);
-                using (GraphicsPath ap = RoundRect(R.X + S(2), R.Y + S(9), S(3), R.Height - S(18), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
+                using (GraphicsPath gp = RoundRect(R.X, R.Y + 1, R.Width, R.Height - 2, S(12)))
+                using (SolidBrush b = new SolidBrush(p.menuLook.Hover)) g.FillPath(b, gp);
             }
             bool toggle = r.Item.Tag is string && (string)r.Item.Tag == "toggle";
             int x = R.X + S(12);
             Rectangle ico = new Rectangle(x, R.Y + (R.Height - S(24)) / 2, S(24), S(24));
-            if (r.Item.Image != null) DrawIcon(g, r.Item.Image, toggle ? new Rectangle(ico.X - S(3), ico.Y - S(3), S(28), S(28)) : ico);
+            if (toggle && mi != null) DrawToggle(g, ico, mi.Checked);
+            else if (r.Item.Image != null) DrawIcon(g, r.Item.Image, ico);
             else if (mi != null && mi.Checked) DrawCheck(g, ico);
             x += S(36);
-            Color tc = !en ? Color.FromArgb(110, 116, 136) : hot ? HiText : TextC;
+            Color tc = !en ? DimC : TextC;
             int right = R.Right - S(12);
             if (r.Hint == null && HasSub(r.Item))
             {
                 int cx = R.Right - S(16), cy = R.Y + R.Height / 2;
-                using (Pen pen = new Pen(hot ? MenuAc : Color.FromArgb(130, 136, 158), 1.8f * s)) { pen.StartCap = pen.EndCap = LineCap.Round; g.DrawLines(pen, new Point[] { new Point(cx - S(3), cy - S(5)), new Point(cx + S(2), cy), new Point(cx - S(3), cy + S(5)) }); }
+                using (Pen pen = new Pen(hot ? p.menuLook.Accent : DimC, 1.8f * s)) { pen.StartCap = pen.EndCap = LineCap.Round; g.DrawLines(pen, new Point[] { new Point(cx - S(3), cy - S(5)), new Point(cx + S(2), cy), new Point(cx - S(3), cy + S(5)) }); }
                 right -= S(18);
             }
             else if (mi != null && mi.Checked && r.Item.Image != null && !toggle)
@@ -570,18 +624,20 @@ partial class VapePet
             TextRenderer.DrawText(g, Clean(r.Item.Text), fItem, new Rectangle(x, R.Y, right - x, R.Height), tc, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
 
-        void DrawIcon(Graphics g, Image img, Rectangle r)
+        void DrawIcon(Graphics g, Image img, Rectangle r) =>
+            p.DrawFlatMenuIcon(g, img.Tag as string ?? "·", r, p.menuLook.Accent);
+
+        void DrawToggle(Graphics g, Rectangle r, bool on)
         {
-            InterpolationMode im = g.InterpolationMode;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(img, r);
-            g.InterpolationMode = im;
+            using var path = RoundRect(r.X, r.Y + S(5), r.Width, S(13), S(7));
+            using var fill = new SolidBrush(on ? p.menuLook.Green : p.menuLook.Border);
+            g.FillPath(fill, path);
+            g.FillEllipse(Brushes.FloralWhite, on ? r.Right - S(12) : r.Left + S(2), r.Y + S(7), S(9), S(9));
         }
 
         void DrawCheck(Graphics g, Rectangle r)
         {
-            using (Pen pen = new Pen(MenuAc, 2.4f * s)) { pen.StartCap = pen.EndCap = LineCap.Round; pen.LineJoin = LineJoin.Round;
+            using (Pen pen = new Pen(p.menuLook.Green, 2.4f * s)) { pen.StartCap = pen.EndCap = LineCap.Round; pen.LineJoin = LineJoin.Round;
                 g.DrawLines(pen, new PointF[] { new PointF(r.X + r.Width * 0.2f, r.Y + r.Height * 0.52f), new PointF(r.X + r.Width * 0.42f, r.Y + r.Height * 0.74f), new PointF(r.X + r.Width * 0.82f, r.Y + r.Height * 0.28f) }); }
         }
 

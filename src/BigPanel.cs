@@ -25,9 +25,9 @@ partial class VapePet
     float usdNow, usdPrev, eurNow, eurPrev, btcNow, btcPct; float[] usdHist; DateTime fxAt = DateTime.MinValue; volatile bool fxBusy;
     bool wxIconDay;
 
-    float B(float v) { return v * bk * 0.9f; }
+    float B(float v) { return v * bk; }
 
-    Size BigSize() { return new Size((int)B(340), (int)B(468)); }
+    Size BigSize() { return new Size((int)B(340), (int)B(480)); }
     Point BigPos()
     {
         Rectangle wa = PetScreen.WorkingArea; Size s = BigSize();
@@ -61,6 +61,8 @@ partial class VapePet
         CloseMenu();
         catMenu?.Dispose();
         bigWin?.Dispose();
+        foreach (var icon in flatMenuIcons.Values) icon.Dispose();
+        flatMenuIcons.Clear();
     }
 
     public void BigOpen()
@@ -169,37 +171,29 @@ partial class VapePet
     }
 
     // ---------- рисование ----------
-    static readonly Color Txt = Color.FromArgb(248, 250, 252), TxtDim = Color.FromArgb(210, 166, 184, 207);
+    Color Txt => menuLook.Text;
+    Color TxtDim => menuLook.Muted;
 
     void Glass(Graphics g, RectangleF r, float rad, bool hover)
     {
-        using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, rad))
-        {
-            using (LinearGradientBrush b = new LinearGradientBrush(r, hover ? Color.FromArgb(88, 42, 58, 79) : Color.FromArgb(66, 31, 42, 59), Color.FromArgb(42, 15, 22, 34), 90f)) g.FillPath(b, p);
-            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), hover ? Color.FromArgb(230, 255, 157, 52) : Color.FromArgb(180, 35, 205, 200), Color.FromArgb(45, 72, 91, 118), 90f))
-            using (Pen pen = new Pen(eb, B(1))) g.DrawPath(pen, p);
-        }
-        // блик-изгиб сверху, как у жидкого стекла
-        RectangleF hl = new RectangleF(r.X + rad * 0.6f, r.Y + B(1.2f), r.Width - rad * 1.2f, Math.Min(r.Height * 0.38f, B(16)));
-        using (GraphicsPath hp = RoundRect(hl.X, hl.Y, hl.Width, hl.Height, hl.Height / 2))
-        using (LinearGradientBrush hb = new LinearGradientBrush(new RectangleF(hl.X, hl.Y - 1, hl.Width, hl.Height + 2), Color.FromArgb(32, 35, 205, 200), Color.FromArgb(0, 35, 205, 200), 90f)) g.FillPath(hb, hp);
+        using var path = RoundRect(r.X, r.Y, r.Width, r.Height, rad);
+        using var fill = new SolidBrush(hover ? menuLook.Hover : menuLook.Card);
+        using var border = new Pen(menuLook.Border, B(1));
+        g.FillPath(fill, path);
+        g.DrawPath(border, path);
     }
 
-    void Pill(Graphics g, RectangleF r, Color c1, Color c2, string text, Font f, bool hover, string glyph)
+    void Pill(Graphics g, RectangleF r, string text, Font font, bool hover)
     {
-        using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, r.Height / 2))
-        {
-            using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(hover ? 245 : 220, hover ? ControlPaint.Light(c1, 0.18f) : c1), Color.FromArgb(hover ? 235 : 205, c2), 90f)) g.FillPath(b, p);
-            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), Color.FromArgb(210, 255, 190, 110), Color.FromArgb(60, 35, 205, 200), 90f))
-            using (Pen pen = new Pen(eb, B(0.9f))) g.DrawPath(pen, p);
-        }
-        using (StringFormat sf = new StringFormat()) { sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center; STr(g, (glyph != null ? glyph + " " : "") + text, f, Brushes.White, r, sf); }
+        Glass(g, r, B(14), hover);
+        using var brush = new SolidBrush(menuLook.Text);
+        using var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(text, font, brush, r, center);
     }
 
-    static readonly SolidBrush ShadowB = new SolidBrush(Color.FromArgb(110, 0, 10, 30));
-    void STr(Graphics g, string s, Font f, Brush b, float x, float y) { g.DrawString(s, f, ShadowB, x + 0.8f, y + 1f); g.DrawString(s, f, b, x, y); }
-    void STr(Graphics g, string s, Font f, Brush b, float x, float y, StringFormat sf) { g.DrawString(s, f, ShadowB, x + 0.8f, y + 1f, sf); g.DrawString(s, f, b, x, y, sf); }
-    void STr(Graphics g, string s, Font f, Brush b, RectangleF r, StringFormat sf) { RectangleF r2 = r; r2.Offset(0.8f, 1f); g.DrawString(s, f, ShadowB, r2, sf); g.DrawString(s, f, b, r, sf); }
+    void STr(Graphics g, string s, Font f, Brush b, float x, float y) => g.DrawString(s, f, b, x, y);
+    void STr(Graphics g, string s, Font f, Brush b, float x, float y, StringFormat sf) => g.DrawString(s, f, b, x, y, sf);
+    void STr(Graphics g, string s, Font f, Brush b, RectangleF r, StringFormat sf) => g.DrawString(s, f, b, r, sf);
     void STr(Graphics g, string s, Font f, Brush b, PointF p) { STr(g, s, f, b, p.X, p.Y); }
 
     void Hit(RectangleF r, Action a) { bigHits.Add(new KeyValuePair<RectangleF, Action>(r, a)); }
@@ -211,50 +205,43 @@ partial class VapePet
         bigHits.Clear();
         Size s = BigSize(); float W0 = s.Width, H0 = s.Height;
         RectangleF all = new RectangleF(B(3), B(3), W0 - B(6), H0 - B(6));
-        using (GraphicsPath p = RoundRect(all.X, all.Y, all.Width, all.Height, B(20)))
+        using (GraphicsPath p = RoundRect(all.X, all.Y, all.Width, all.Height, B(16)))
         {
-            using (var fill = new SolidBrush(Color.FromArgb(30, 24, 21))) g.FillPath(fill, p);
-            using (var border = new Pen(Color.FromArgb(116, 83, 66), B(1))) g.DrawPath(border, p);
+            using (var fill = new SolidBrush(menuLook.Background)) g.FillPath(fill, p);
+            using (var border = new Pen(menuLook.Border, B(1))) g.DrawPath(border, p);
         }
-        using (Font fTitle = new Font("Segoe UI Semibold", B(15), FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font fBig = new Font("Segoe UI Semibold", B(13), FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font fHuge = new Font("Segoe UI Semibold", B(21), FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font fN = new Font("Segoe UI", B(10.5f), FontStyle.Regular, GraphicsUnit.Pixel))
-        using (Font fS = new Font("Segoe UI", B(9), FontStyle.Regular, GraphicsUnit.Pixel))
-        using (Font fB = new Font("Segoe UI Semibold", B(10), FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font fTitle = new Font("Segoe UI", B(20), FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font fBig = new Font("Segoe UI", B(16), FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font fHuge = new Font("Segoe UI", B(20), FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font fN = new Font("Segoe UI", B(14), FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Font fS = new Font("Segoe UI", B(12), FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Font fB = new Font("Segoe UI", B(12), FontStyle.Bold, GraphicsUnit.Pixel))
         using (SolidBrush tx = new SolidBrush(Txt)) using (SolidBrush dim = new SolidBrush(TxtDim))
         {
             float x0 = all.X + B(8), cw = all.Width - B(16), y = all.Y + B(8);
 
             // --- шапка
-            RectangleF hdr = new RectangleF(x0, y, cw, B(42)); Glass(g, hdr, B(12), false);
-            RectangleF logo = new RectangleF(hdr.X + B(7), hdr.Y + B(6), B(30), B(30));
-            using (GraphicsPath lp = RoundRect(logo.X, logo.Y, logo.Width, logo.Height, B(8)))
-            using (LinearGradientBrush lb = new LinearGradientBrush(logo, Color.FromArgb(255, 178, 72), Color.FromArgb(230, 103, 35), 90f)) g.FillPath(lb, lp);
-            Paw(g, logo.X + logo.Width / 2, logo.Y + logo.Height / 2 + B(1), B(11), Color.White);
-            STr(g, "VapePet", fTitle, tx, hdr.X + B(44), hdr.Y + B(4));
-            STr(g, "URBAN DESKTOP PET  //  street mode", fS, dim, hdr.X + B(45), hdr.Y + B(23));
+            RectangleF hdr = new RectangleF(x0, y, cw, B(44));
+            Paw(g, hdr.X + B(20), hdr.Y + B(23), B(10), menuLook.Accent);
+            STr(g, "VapePet", fTitle, tx, hdr.X + B(40), hdr.Y + B(10));
             string[] hb = { "—", "☰", "✕" };
             Action[] ha = { delegate { BigClose(); }, delegate { OpenMenuPath(); }, delegate { BigClose(); } };
             for (int i = 0; i < 3; i++)
             {
                 RectangleF br = new RectangleF(hdr.Right - B(32) * (3 - i) - B(4), hdr.Y + B(8), B(26), B(26)); Hit(br, ha[i]);
                 bool hv = Hov(br);
-                using (SolidBrush cb = new SolidBrush(Color.FromArgb(hv ? 120 : 60, 255, 255, 255))) g.FillEllipse(cb, br);
-                using (Pen cp = new Pen(Color.FromArgb(160, 255, 255, 255), B(1))) g.DrawEllipse(cp, br);
-                using (StringFormat sf = new StringFormat()) { sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center; STr(g, hb[i], fB, Brushes.White, br, sf); }
+                if (hv) using (var hover = new SolidBrush(menuLook.Hover)) g.FillRectangle(hover, br);
+                using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    STr(g, hb[i], fB, tx, br, center);
             }
-            // graffiti strokes under the header
-            using (Pen tp = new Pen(Color.FromArgb(170, 35, 205, 200), B(2.2f))) { tp.StartCap = tp.EndCap = LineCap.Round; g.DrawLine(tp, hdr.X + B(14), hdr.Bottom - B(3), hdr.X + B(115), hdr.Bottom - B(10)); }
-            using (Pen op = new Pen(Color.FromArgb(170, 255, 157, 52), B(1.8f))) { op.StartCap = op.EndCap = LineCap.Round; g.DrawArc(op, hdr.Right - B(95), hdr.Y - B(7), B(80), B(32), 15, 120); }
-            y = hdr.Bottom + B(6);
+            y = hdr.Bottom + B(8);
 
             // --- погода
-            RectangleF wc = new RectangleF(x0, y, cw, B(66)); Hit(wc, delegate { FetchWeather(); string wr = WeatherRemark(); if (wr != null) Say(wr, me.X, CatTop(me) - U(1), 'U'); });
-            Glass(g, wc, B(12), Hov(wc));
+            RectangleF wc = new RectangleF(x0, y, cw, B(64)); Hit(wc, delegate { FetchWeather(); string wr = WeatherRemark(); if (wr != null) Say(wr, me.X, CatTop(me) - U(1), 'U'); });
+            Glass(g, wc, B(14), Hov(wc));
             if (wxOk)
             {
-                DrawWxIcon(g, wc.X + B(30), wc.Y + B(33), B(21));
+                DrawPanelIcon(g, WeatherPanelSymbol(wxCode), wc.X + B(28), wc.Y + B(32), 26);
                 int t = (int)Math.Round(wxTemp);
                 STr(g, (t > 0 ? "+" : "") + t + "°C", fHuge, tx, wc.X + B(56), wc.Y + B(8));
                 string city = wxCity != null && wxCity.Length > 0 ? wxCity : "";
@@ -264,7 +251,7 @@ partial class VapePet
                 STr(g, WxText(wxCode), fS, dim, wc.X + B(58), wc.Y + B(40));
                 // разделитель и 3 дня
                 float dx = wc.Right - B(132);
-                using (Pen sp = new Pen(Color.FromArgb(70, 255, 255, 255), 1)) g.DrawLine(sp, dx, wc.Y + B(10), dx, wc.Bottom - B(10));
+                using (Pen sp = new Pen(menuLook.Border, 1)) g.DrawLine(sp, dx, wc.Y + B(10), dx, wc.Bottom - B(10));
                 string[] dn = { "Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
                 using (StringFormat sc = new StringFormat()) { sc.Alignment = StringAlignment.Center;
                     for (int i = 1; i <= 3; i++)
@@ -273,64 +260,63 @@ partial class VapePet
                         STr(g, dn[(int)DateTime.Now.AddDays(i).DayOfWeek], fB, tx, cx, wc.Y + B(6), sc);
                         if (wxDayCode[i] >= 0)
                         {
-                            int sv = wxCode; wxCode = wxDayCode[i]; wxIconDay = true;
-                            try { DrawWxIcon(g, cx, wc.Y + B(33), B(10)); } finally { wxCode = sv; wxIconDay = false; }
+                            DrawPanelIcon(g, WeatherPanelSymbol(wxDayCode[i]), cx, wc.Y + B(32), 16);
                             int tm = (int)Math.Round(wxDayMax[i]);
                             STr(g, (tm > 0 ? "+" : "") + tm + "°", fB, tx, cx, wc.Y + B(46), sc);
                         }
                     } }
             }
             else STr(g, wxErr != null ? "Погода: нет связи" : "Погода: загружаю…", fN, dim, wc.X + B(14), wc.Y + B(24));
-            y = wc.Bottom + B(6);
+            y = wc.Bottom + B(8);
 
             // --- VPN
-            RectangleF vc = new RectangleF(x0, y, cw, B(56)); Glass(g, vc, B(12), false);
+            RectangleF vc = new RectangleF(x0, y, cw, B(64)); Glass(g, vc, B(14), false);
             bool on = vpnName != null;
-            Shield(g, vc.X + B(26), vc.Y + B(28), B(17), on ? Color.FromArgb(70, 220, 150) : (vpnApp != null ? Color.FromArgb(240, 190, 60) : Color.FromArgb(150, 160, 180)), on);
+            DrawPanelIcon(g, "◇", vc.X + B(26), vc.Y + B(30), 24);
             STr(g, "VPN", fBig, tx, vc.X + B(52), vc.Y + B(9));
-            Color stc = on ? Color.FromArgb(90, 225, 130) : vpnApp != null ? Color.FromArgb(245, 195, 70) : Color.FromArgb(170, 180, 200);
+            Color stc = on ? menuLook.Green : menuLook.Muted;
             using (SolidBrush sb = new SolidBrush(stc)) { g.FillEllipse(sb, vc.X + B(53), vc.Y + B(34), B(6), B(6)); STr(g, on ? "Подключено" : vpnApp != null ? "Не подключён" : "Выключен", fS, sb, vc.X + B(61), vc.Y + B(29)); }
             float vx = vc.X + B(140);
-            using (Pen sp = new Pen(Color.FromArgb(70, 255, 255, 255), 1)) g.DrawLine(sp, vx - B(8), vc.Y + B(10), vx - B(8), vc.Bottom - B(10));
+            using (Pen sp = new Pen(menuLook.Border, 1)) g.DrawLine(sp, vx - B(8), vc.Y + B(10), vx - B(8), vc.Bottom - B(10));
             string ctry = geoLine ?? "—", vcity = "";
             int comma = ctry.IndexOf(','); if (comma > 0) { vcity = ctry.Substring(comma + 1).Trim(); ctry = ctry.Substring(0, comma).Trim(); }
-            Flag(g, new RectangleF(vx, vc.Y + B(13), B(17), B(12)), ctry);
+
             string ct = ctry.Length > 11 ? ctry.Substring(0, 10) + "…" : ctry; string cc = vcity.Length > 12 ? vcity.Substring(0, 11) + "…" : vcity;
-            STr(g, ct, fB, tx, vx + B(21), vc.Y + B(10)); STr(g, cc, fS, dim, vx + B(21), vc.Y + B(29));
+            STr(g, ct, fB, tx, vx, vc.Y + B(10)); STr(g, cc, fS, dim, vx, vc.Y + B(29));
             RectangleF vb = new RectangleF(vc.Right - B(76), vc.Y + B(14), B(68), B(28)); Hit(vb, delegate { OpenVpnApp(); });
-            Pill(g, vb, Color.FromArgb(60, 190, 130), Color.FromArgb(25, 120, 85), "Открыть", fB, Hov(vb), "⚡");
-            y = vc.Bottom + B(6);
+            Pill(g, vb, "Открыть", fB, Hov(vb));
+            y = vc.Bottom + B(8);
 
             // --- интернет
-            RectangleF ic = new RectangleF(x0, y, cw, B(56));
+            RectangleF ic = new RectangleF(x0, y, cw, B(64));
             bigInternetCard = ic;
             Hit(ic, delegate { SpeedTest(); });
             DrawInternetCard(g, ic);
-            y = ic.Bottom + B(6);
+            y = ic.Bottom + B(8);
 
             // --- курсы
-            RectangleF rc = new RectangleF(x0, y, cw, B(76)); Hit(rc, delegate { FxFetch(); ShowRates(); }); Glass(g, rc, B(12), Hov(rc));
-            Coins(g, rc.X + B(26), rc.Y + B(40), B(16));
+            RectangleF rc = new RectangleF(x0, y, cw, B(64)); Hit(rc, delegate { FxFetch(); ShowRates(); }); Glass(g, rc, B(14), Hov(rc));
+            DrawPanelIcon(g, "¤", rc.X + B(26), rc.Y + B(33), 24);
             STr(g, "Курсы валют", fBig, tx, rc.X + B(52), rc.Y + B(7));
-            RateLine(g, rc.X + B(54), rc.Y + B(27), "$", usdNow, usdPrev, false, fS, fB, tx);
-            RateLine(g, rc.X + B(54), rc.Y + B(42), "€", eurNow, eurPrev, false, fS, fB, tx);
-            RateLine(g, rc.X + B(54), rc.Y + B(57), "₿", btcNow, btcPct, true, fS, fB, tx);
-            if (usdHist != null && usdHist.Length > 2) Spark(g, new RectangleF(rc.Right - B(98), rc.Y + B(14), B(88), B(50)), usdHist, Color.FromArgb(250, 200, 70));
+            RateLine(g, rc.X + B(54), rc.Y + B(24), "$", usdNow, usdPrev, false, fS, fB, tx);
+            RateLine(g, rc.X + B(54), rc.Y + B(37), "€", eurNow, eurPrev, false, fS, fB, tx);
+            RateLine(g, rc.X + B(54), rc.Y + B(50), "₿", btcNow, btcPct, true, fS, fB, tx);
+            if (usdHist != null && usdHist.Length > 2) Spark(g, new RectangleF(rc.Right - B(98), rc.Y + B(14), B(88), B(50)), usdHist, menuLook.Accent);
             else STr(g, fxBusy ? "загружаю…" : "", fS, dim, rc.Right - B(80), rc.Y + B(32));
-            y = rc.Bottom + B(6);
+            y = rc.Bottom + B(8);
 
             // --- ИИ-помощник
-            RectangleF ac = new RectangleF(x0, y, cw, B(52)); Glass(g, ac, B(12), false);
-            Robot(g, ac.X + B(26), ac.Y + B(26), B(15));
+            RectangleF ac = new RectangleF(x0, y, cw, B(64)); Glass(g, ac, B(14), false);
+            DrawPanelIcon(g, "✦", ac.X + B(26), ac.Y + B(30), 24);
             STr(g, "ИИ-помощник", fBig, tx, ac.X + B(52), ac.Y + B(8));
             STr(g, aiKey.Length > 0 ? "Задай вопрос…" : "Нужен ключ в настройках", fS, dim, ac.X + B(53), ac.Y + B(28));
             RectangleF ab = new RectangleF(ac.Right - B(104), ac.Y + B(12), B(96), B(28)); Hit(ab, delegate { BigClose(); OpenChat(); });
-            Pill(g, ab, Color.FromArgb(110, 90, 255), Color.FromArgb(70, 50, 210), "Открыть чат", fB, Hov(ab), "💬");
-            y = ac.Bottom + B(6);
+            Pill(g, ab, "Открыть чат", fB, Hov(ab));
+            y = ac.Bottom + B(8);
 
             // --- нижняя панель кнопок
-            RectangleF tb = new RectangleF(x0, y, cw, all.Bottom - B(8) - y); Glass(g, tb, B(12), false);
-            string[] tl = { "Буфер\nобмена", "Таймер", "Напоми-\nнания", "Настройки", "Больше" };
+            RectangleF tb = new RectangleF(x0, y, cw, all.Bottom - B(8) - y); Glass(g, tb, B(14), false);
+            string[] tl = { "Буфер", "Таймер", "Будильник", "Опции", "Больше" };
             Action[] ta = {
                 delegate { OpenMenuPath("Буфер обмена"); },
                 delegate { OpenMenuPath("Инструменты", "Таймер"); },
@@ -341,10 +327,10 @@ partial class VapePet
             for (int i = 0; i < 5; i++)
             {
                 RectangleF br = new RectangleF(tb.X + i * bw + B(2), tb.Y + B(3), bw - B(4), tb.Height - B(6)); Hit(br, ta[i]);
-                if (Hov(br)) using (GraphicsPath hp = RoundRect(br.X, br.Y, br.Width, br.Height, B(9))) using (SolidBrush hbsh = new SolidBrush(Color.FromArgb(55, 255, 255, 255))) g.FillPath(hbsh, hp);
-                if (i > 0) using (Pen sp = new Pen(Color.FromArgb(50, 255, 255, 255), 1)) g.DrawLine(sp, br.X - B(2), br.Y + B(8), br.X - B(2), br.Bottom - B(8));
-                ToolIcon(g, i, br.X + br.Width / 2, br.Y + B(17), B(11));
-                using (StringFormat sc = new StringFormat()) { sc.Alignment = StringAlignment.Center; STr(g, tl[i], fS, tx, new RectangleF(br.X - B(4), br.Y + B(32), br.Width + B(8), B(26)), sc); }
+                if (Hov(br)) using (GraphicsPath hp = RoundRect(br.X, br.Y, br.Width, br.Height, B(9))) using (SolidBrush hbsh = new SolidBrush(menuLook.Hover)) g.FillPath(hbsh, hp);
+                if (i > 0) using (Pen sp = new Pen(menuLook.Border, 1)) g.DrawLine(sp, br.X - B(2), br.Y + B(8), br.X - B(2), br.Bottom - B(8));
+                DrawPanelIcon(g, new[] { "▤", "◷", "♧", "⚙", "⋯" }[i], br.X + br.Width / 2, br.Y + B(10), 18);
+                using (StringFormat sc = new StringFormat()) { sc.Alignment = StringAlignment.Center; STr(g, tl[i], fS, tx, new RectangleF(br.X, br.Y + B(20), br.Width, B(17)), sc); }
             }
         }
     }
@@ -353,21 +339,30 @@ partial class VapePet
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        Glass(g, ic, B(12), Hov(ic));
-        using var head = new Font("Segoe UI Semibold", B(13), FontStyle.Bold, GraphicsUnit.Pixel);
-        using var bold = new Font("Segoe UI Semibold", B(10), FontStyle.Bold, GraphicsUnit.Pixel);
-        using var small = new Font("Segoe UI", B(9), FontStyle.Regular, GraphicsUnit.Pixel);
+        Glass(g, ic, B(14), Hov(ic));
+        using var head = new Font("Segoe UI", B(16), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var bold = new Font("Segoe UI", B(12), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var small = new Font("Segoe UI", B(12), FontStyle.Regular, GraphicsUnit.Pixel);
         using var tx = new SolidBrush(Txt);
-            Wifi(g, ic.X + B(26), ic.Y + B(31), B(17), netDown ? Color.FromArgb(240, 90, 90) : Color.FromArgb(80, 190, 255));
+            DrawPanelIcon(g, "⌁", ic.X + B(26), ic.Y + B(31), 24);
             STr(g, "Интернет", head, tx, ic.X + B(52), ic.Y + B(9));
-            Color nc = netDown ? Color.FromArgb(240, 90, 90) : Color.FromArgb(90, 225, 130);
-            string ns = netDown ? "Нет связи · " + (int)(DateTime.Now - netDownSince).TotalMinutes + " мин" : netSpeedBps > 0 ? "Скорость " + Mbit(netSpeedBps) : "Подключение активно";
+            Color nc = netDown ? menuLook.Accent : menuLook.Green;
+            string ns = netDown ? "Нет связи" : netSpeedBps > 0 ? Mbit(netSpeedBps) : "В сети";
             using (SolidBrush sb = new SolidBrush(nc)) { g.FillEllipse(sb, ic.X + B(53), ic.Y + B(34), B(6), B(6)); STr(g, ns, small, sb, ic.X + B(61), ic.Y + B(29)); }
             float sx = ic.X + B(168);
-            using (SolidBrush db = new SolidBrush(Color.FromArgb(90, 180, 255))) STr(g, "↓", bold, db, sx, ic.Y + B(9));
-            using (SolidBrush ub = new SolidBrush(Color.FromArgb(255, 120, 150))) STr(g, "↑", bold, ub, sx, ic.Y + B(29));
+            using (SolidBrush db = new SolidBrush(menuLook.Green)) STr(g, "↓", bold, db, sx, ic.Y + B(9));
+            using (SolidBrush ub = new SolidBrush(menuLook.Accent)) STr(g, "↑", bold, ub, sx, ic.Y + B(29));
             STr(g, Mbit(netRx), small, tx, sx + B(11), ic.Y + B(10)); STr(g, Mbit(netTx), small, tx, sx + B(11), ic.Y + B(30));
-            Spark(g, new RectangleF(ic.Right - B(74), ic.Y + B(10), B(64), B(36)), NetSeries(), Color.FromArgb(80, 170, 255));
+            Spark(g, new RectangleF(ic.Right - B(74), ic.Y + B(10), B(64), B(36)), NetSeries(), menuLook.Green);
+    }
+
+    static string WeatherPanelSymbol(int code) => code == 0 ? "☀" : code >= 95 ? "ϟ" :
+        (code >= 71 && code <= 77) || code is 85 or 86 ? "❄" : code >= 51 ? "☂" : "☁";
+
+    void DrawPanelIcon(Graphics g, string glyph, float x, float y, int size)
+    {
+        int side = (int)Math.Round(B(size));
+        DrawFlatMenuIcon(g, glyph, new Rectangle((int)x - side / 2, (int)y - side / 2, side, side), menuLook.Accent);
     }
 
     float[] NetSeries()
@@ -388,7 +383,7 @@ partial class VapePet
         bool up = d >= 0;
         string ds = (up ? "▲ +" : "▼ ") + (pct ? d.ToString("0.00", CultureInfo.InvariantCulture) + "%" : d.ToString("0.00", CultureInfo.InvariantCulture));
         SizeF vs = g.MeasureString(v, fS);
-        using (SolidBrush b = new SolidBrush(up ? Color.FromArgb(110, 230, 120) : Color.FromArgb(255, 110, 110))) STr(g, ds, fS, b, x + B(15) + vs.Width, y + B(1));
+        using (SolidBrush b = new SolidBrush(up ? menuLook.Green : menuLook.Accent)) STr(g, ds, fS, b, x + B(15) + vs.Width, y + B(1));
     }
 
     void Spark(Graphics g, RectangleF r, float[] v, Color c)
@@ -398,13 +393,10 @@ partial class VapePet
         if (mx - mn < 1e-6f) { mx = mn + 1; }
         PointF[] pts = new PointF[v.Length];
         for (int i = 0; i < v.Length; i++) pts[i] = new PointF(r.X + r.Width * i / (v.Length - 1), r.Bottom - (v[i] - mn) / (mx - mn) * r.Height * 0.85f - r.Height * 0.05f);
-        using (GraphicsPath area = new GraphicsPath())
-        {
-            area.AddLines(pts); area.AddLine(pts[pts.Length - 1], new PointF(r.Right, r.Bottom)); area.AddLine(new PointF(r.Right, r.Bottom), new PointF(r.X, r.Bottom)); area.CloseFigure();
-            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Color.FromArgb(150, c), Color.FromArgb(10, c), 90f)) g.FillPath(b, area);
-        }
-        using (Pen p = new Pen(c, B(1.6f))) { p.LineJoin = LineJoin.Round; g.DrawLines(p, pts); }
-        if (v.Length <= 40) using (SolidBrush b = new SolidBrush(c)) for (int i = 0; i < pts.Length; i += Math.Max(1, pts.Length / 6)) g.FillEllipse(b, pts[i].X - B(2), pts[i].Y - B(2), B(4), B(4));
+        var smoothing = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.None;
+        using (var pen = new Pen(c, B(1))) g.DrawLines(pen, pts);
+        g.SmoothingMode = smoothing;
     }
 
     // ---------- значки ----------

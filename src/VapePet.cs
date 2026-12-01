@@ -182,7 +182,7 @@ public partial class VapePet : Form
         menu.ShowImageMargin = true; menu.ImageScalingSize = new Size(20, 20);
         menu.Padding = new Padding(2, 6, 2, 6);
 
-        ToolStripLabel askHead = new ToolStripLabel("Спроси котика — Enter, и он ответит");
+        ToolStripLabel askHead = new ToolStripLabel("Спроси котика");
         askHead.ForeColor = Color.FromArgb(255, 170, 80); askHead.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
         askHead.Image = Ico("\U0001F43E", Color.FromArgb(255, 170, 80));
         menu.Items.Add(askHead);
