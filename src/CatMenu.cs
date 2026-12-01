@@ -25,16 +25,19 @@ partial class VapePet
     public void ShowMenu(Point at)
     {
         CloseMenu();
-        catMenu = new CatMenu(this, menu.Items, null);
+        PrepareContextMenu();
         catMenu.ShowAt(new Rectangle(at.X, at.Y, 0, 0), false);
         menuAwaySince = DateTime.MinValue;
     }
 
-    public void CloseMenu()
+    void PrepareContextMenu()
     {
-        CatMenu m = catMenu; catMenu = null;
-        if (m != null) { try { m.CloseTree(); } catch { } }
+        if (catMenu == null || catMenu.IsDisposed)
+            catMenu = new CatMenu(this, menu.Items, null);
+        _ = catMenu.Handle;
     }
+
+    public void CloseMenu() { catMenu?.CloseTree(); }
 
     // клик мимо меню — закрыть; меню долго без внимания — тоже закрыть
     void MenuWatch()
@@ -99,7 +102,6 @@ partial class VapePet
         readonly float s;
         readonly Font fItem, fHead, fLabel, fBox;
         readonly System.Windows.Forms.Timer hoverT = new System.Windows.Forms.Timer();
-        readonly System.Windows.Forms.Timer fadeT = new System.Windows.Forms.Timer();
         TextBox searchBox; ToolStripTextBox searchHost; string searchText = "";
         Dictionary<ToolStripItem, TextBox> boxes = new Dictionary<ToolStripItem, TextBox>();
         bool roundedByDwm;
@@ -115,7 +117,6 @@ partial class VapePet
             fLabel = new Font("Segoe UI Semibold", S(12), FontStyle.Bold, GraphicsUnit.Pixel); fBox = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel);
             Font = fItem;
             hoverT.Interval = 130; hoverT.Tick += delegate { hoverT.Stop(); SyncChild(); };
-            fadeT.Interval = 15; fadeT.Tick += delegate { Opacity = Math.Min(1.0, Opacity + 0.25); if (Opacity >= 1.0) fadeT.Stop(); };
             BuildRows();
         }
 
@@ -130,7 +131,6 @@ partial class VapePet
                 CreateParams cp = base.CreateParams;
                 cp.ExStyle |= 0x80 | 0x8;                  // без Alt+Tab, поверх всех
                 if (parentMenu != null) cp.ExStyle |= 0x08000000;   // подменю не забирают фокус у поля ввода
-                cp.ClassStyle |= 0x20000;                 // тень
                 return cp;
             }
         }
@@ -304,7 +304,6 @@ partial class VapePet
         {
             anchor = a; anchorIsRow = fromRow;
             Reposition();
-            Opacity = 0;
             Show();
             if (IsRoot)
             {
@@ -312,7 +311,6 @@ partial class VapePet
                 try { SetForegroundWindow(Handle); } catch { }
                 if (searchBox != null) { searchBox.Focus(); searchBox.SelectAll(); }
             }
-            fadeT.Start();
         }
 
         void Reposition()
@@ -346,8 +344,11 @@ partial class VapePet
         {
             if (Child != null) Child.CloseTree();
             Child = null;
-            hoverT.Stop(); fadeT.Stop();
-            Close(); Dispose();
+            hoverT.Stop();
+            hover = -1;
+            if (!IsRoot) { Close(); Dispose(); return; }
+            Hide();
+            if (searchBox != null && searchBox.TextLength > 0) searchBox.Clear();
         }
 
         void CloseChild()
@@ -586,7 +587,7 @@ partial class VapePet
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { hoverT.Dispose(); fadeT.Dispose(); fItem.Dispose(); fHead.Dispose(); fLabel.Dispose(); fBox.Dispose(); }
+            if (disposing) { hoverT.Dispose(); fItem.Dispose(); fHead.Dispose(); fLabel.Dispose(); fBox.Dispose(); }
             base.Dispose(disposing);
         }
     }

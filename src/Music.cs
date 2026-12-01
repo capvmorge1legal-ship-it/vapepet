@@ -67,7 +67,7 @@ partial class VapePet
                 mediaSession = null; mediaTitle = mediaArtist = mediaSource = "";
                 mediaPlaying = false; mediaPosition = mediaDuration = TimeSpan.Zero;
                 mediaArtwork?.Dispose(); mediaArtwork = null;
-                BigRender(); return;
+                return;
             }
             mediaSession = s;
             mediaSource = s.SourceAppUserModelId ?? "";
@@ -115,7 +115,6 @@ partial class VapePet
                 mediaPosition = tl.Position - tl.StartTime;
                 mediaDuration = tl.EndTime > tl.StartTime ? tl.EndTime - tl.StartTime : TimeSpan.Zero;
             }
-            BigRender();
         }
         catch (Exception ex) { GuardLog("медиа: обновление", ex); }
         finally { mediaBusy = false; }

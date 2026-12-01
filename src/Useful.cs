@@ -633,19 +633,15 @@ partial class VapePet
     }
 
     // текущий трафик компьютера (сколько сейчас качается/отдаётся)
-    void NetTraffic()
+    bool netTrafficBusy;
+    async void NetTraffic()
     {
-        if (!netShowSpeed && !bigOpen) return;
+        if (netTrafficBusy || (!netShowSpeed && !bigOpen)) return;
+        netTrafficBusy = true;
         try
         {
-            long rx = 0, tx = 0;
-            foreach (System.Net.NetworkInformation.NetworkInterface ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-            {
-                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
-                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel) continue;
-                System.Net.NetworkInformation.IPv4InterfaceStatistics st = ni.GetIPv4Statistics();
-                rx += st.BytesReceived; tx += st.BytesSent;
-            }
+            var (rx, tx) = await System.Threading.Tasks.Task.Run(ReadTrafficCounters);
+            if (!netShowSpeed && !bigOpen) return;
             DateTime now = DateTime.Now;
             if (netBytesAt != DateTime.MinValue)
             {
@@ -656,6 +652,19 @@ partial class VapePet
             netRxPrev = rx; netTxPrev = tx; netBytesAt = now;
         }
         catch { }
+        finally { netTrafficBusy = false; }
+    }
+    static (long, long) ReadTrafficCounters()
+    {
+        long rx = 0, tx = 0;
+        foreach (System.Net.NetworkInformation.NetworkInterface ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+            if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel) continue;
+            System.Net.NetworkInformation.IPv4InterfaceStatistics st = ni.GetIPv4Statistics();
+            rx += st.BytesReceived; tx += st.BytesSent;
+        }
+        return (rx, tx);
     }
     long netRxPrev, netTxPrev;
 

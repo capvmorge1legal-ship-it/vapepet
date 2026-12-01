@@ -796,11 +796,20 @@ partial class VapePet
             dc = dib = old = bits = IntPtr.Zero; dw = dh = 0;
         }
         protected override void OnFormClosed(FormClosedEventArgs e) { FreeDib(); base.OnFormClosed(e); }
-        public void Render()
+        public void Render() => RenderPatch(null);
+
+        public void RenderPatch(Action<Graphics> patch)
         {
             Size s = size(); int w = Math.Max(1, s.Width), h = Math.Max(1, s.Height);
-            if (bmp == null || bmp.Width != w || bmp.Height != h) { if (bmp != null) bmp.Dispose(); bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb); }
-            using (Graphics g = Graphics.FromImage(bmp)) { g.Clear(Color.Transparent); draw(g); }
+            if (bmp == null || bmp.Width != w || bmp.Height != h)
+            {
+                bmp?.Dispose(); bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb); patch = null;
+            }
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                if (patch == null) { g.Clear(Color.Transparent); draw(g); }
+                else patch(g);
+            }
             if (dib == IntPtr.Zero || dw != w || dh != h)
             {
                 FreeDib();

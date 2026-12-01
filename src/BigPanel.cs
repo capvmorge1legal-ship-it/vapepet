@@ -27,42 +27,7 @@ partial class VapePet
 
     float B(float v) { return v * bk * 0.9f; }
 
-    // ---------- настоящее «матовое стекло»: размытый снимок того, что под панелью ----------
-    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint aff);
-    bool bigBlurOk; Bitmap bigBlur; public Bitmap PreviewBehind;
-    void GrabBehind()
-    {
-        try
-        {
-            Size sz = BigSize(); Point at = BigPos();
-            Bitmap src = null;
-            if (PreviewBehind != null) src = PreviewBehind.Clone(new Rectangle(0, 0, Math.Min(sz.Width, PreviewBehind.Width), Math.Min(sz.Height, PreviewBehind.Height)), PixelFormat.Format24bppRgb);
-            else if (bigBlurOk) { src = new Bitmap(sz.Width, sz.Height, PixelFormat.Format24bppRgb); using (Graphics g = Graphics.FromImage(src)) g.CopyFromScreen(at.X, at.Y, 0, 0, sz); }
-            if (src == null) return;
-            int sw = Math.Max(4, sz.Width / 14), sh = Math.Max(4, sz.Height / 14);
-            using (src)
-            using (Bitmap small = new Bitmap(sw, sh, PixelFormat.Format24bppRgb))
-            {
-                using (Graphics g = Graphics.FromImage(small)) { g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(src, 0, 0, sw, sh); }
-                // плавное увеличение в два шага — без «квадратиков»
-                Bitmap big = new Bitmap(sz.Width, sz.Height, PixelFormat.Format32bppPArgb);
-                using (Bitmap mid = new Bitmap(sw * 4, sh * 4, PixelFormat.Format24bppRgb))
-                {
-                    using (Graphics g = Graphics.FromImage(mid)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(small, new Rectangle(-2, -2, mid.Width + 4, mid.Height + 4)); }
-                    using (Bitmap mid2 = new Bitmap(sw, sh, PixelFormat.Format24bppRgb))
-                    {
-                        using (Graphics g = Graphics.FromImage(mid2)) { g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(mid, 0, 0, sw, sh); }
-                        using (Graphics g = Graphics.FromImage(mid)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(mid2, new Rectangle(-2, -2, mid.Width + 4, mid.Height + 4)); }
-                    }
-                    using (Graphics g = Graphics.FromImage(big)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(mid, new Rectangle(-4, -4, sz.Width + 8, sz.Height + 8)); }
-                }
-                if (bigBlur != null) bigBlur.Dispose(); bigBlur = big;
-            }
-        }
-        catch { }
-    }
     Size BigSize() { return new Size((int)B(340), (int)B(468)); }
-    public bool bigHot;   // мышь над панелью — полная яркость, иначе полупрозрачная
     Point BigPos()
     {
         Rectangle wa = PetScreen.WorkingArea; Size s = BigSize();
@@ -72,27 +37,46 @@ partial class VapePet
     public bool bigSeen;
     void BigFirstShow() { if (!bigSeen && tick >= 30 * 12 && !roaming && mode == 0) { bigSeen = true; SaveSettings(); BigOpen(); } }
 
+    void PrepareMenus()
+    {
+        PrepareContextMenu();
+        if (bigWin != null && !bigWin.IsDisposed) return;
+        bk = DeviceDpi / 96f;
+        bigWin = new LayerWin(this, BigSize, BigPos, DrawBig);
+        bigWin.LeftClick = BigClick;
+        bigWin.Hover = delegate (Point point)
+        {
+            int hit = BigHitAt(point);
+            if (point.X >= 0) bigIdleT = 0;
+            if (hit == bigHover) return;
+            bigHover = hit;
+            bigWin.Cursor = hit >= 0 ? Cursors.Hand : Cursors.Default;
+            BigRender();
+        };
+        _ = bigWin.Handle;
+    }
+
+    void DisposeMenus()
+    {
+        CloseMenu();
+        catMenu?.Dispose();
+        bigWin?.Dispose();
+    }
+
     public void BigOpen()
     {
         try
         {
-            using (Graphics g0 = Graphics.FromHwnd(IntPtr.Zero)) bk = g0.DpiX / 96f;
-            if (bigWin == null || bigWin.IsDisposed)
-            {
-                bigWin = new LayerWin(this, BigSize, BigPos, DrawBig);
-                bigWin.LeftClick = delegate (Point p) { BigClick(p); };
-                try { bigWin.Show(); bigWin.Hide(); bigBlurOk = SetWindowDisplayAffinity(bigWin.Handle, 0x11); } catch { bigBlurOk = false; }
-                bigWin.Hover = delegate (Point p)
-                {
-                    int h = BigHitAt(p); bigIdleT = 0; bool hot = p.X >= 0;
-                    if (h != bigHover || hot != bigHot) { bigHover = h; bigHot = hot; bigWin.Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; BigRender(); }
-                };
-            }
+            PrepareMenus();
             bigOpen = true; bigIdleT = 0; bigHover = -1;
-            if ((DateTime.Now - fxAt).TotalHours >= 2) FxFetch();
-            if (wxDayCode[0] < 0) FetchWeather();
-            GrabBehind(); BigRender(); bigWin.Show();
+            BigRender(); bigWin.Show();
             me.HappyT = 30;
+            BeginInvoke((Action)delegate
+            {
+                if (!bigOpen) return;
+                if ((DateTime.Now - fxAt).TotalHours >= 2) FxFetch();
+                if (wxDayCode[0] < 0) FetchWeather();
+            });
         }
         catch (Exception ex) { GuardLog("большая панель", ex); }
     }
@@ -108,16 +92,22 @@ partial class VapePet
     {
         BigFirstShow();
         if (!bigOpen) return;
-        if (tick % 30 == 0)
+        if (tick % 45 != 0) return;
+        bool over = bigWin != null && bigWin.Bounds.Contains(Cursor.Position);
+        if (over) bigIdleT = 0; else if (++bigIdleT > 60) { BigClose(); return; }
+        netHist[netHistN++ % netHist.Length] = netRx;
+        var status = (wxTemp, wxCode, wxOk, vpnName, vpnApp, geoLine, usdNow, eurNow, btcNow, aiKey.Length);
+        if (!status.Equals(bigStatus))
         {
-            netHist[netHistN % netHist.Length] = netRx; netHistN++;
-            bool over = bigWin != null && bigWin.Bounds.Contains(Cursor.Position);
-            if (over) bigIdleT = 0; else if (++bigIdleT > 90) { BigClose(); return; }   // 1,5 минуты без внимания — сворачиваем
-            if (over != bigHot) { bigHot = over; BigRender(); }
-            else if (netHistN % 2 == 0) { GrabBehind(); BigRender(); }
-            if (bigWin != null) SetWindowPos(bigWin.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            bigStatus = status;
+            BigRender();
         }
+        else if (bigInternetCard.Width > 0)
+            bigWin.RenderPatch(g => DrawInternetCard(g, bigInternetCard));
     }
+
+    (float, int, bool, string, string, string, float, float, float, int) bigStatus;
+    RectangleF bigInternetCard;
 
     // ---------- данные: прогноз, курсы ----------
     void ParseDaily(string json)
@@ -223,15 +213,8 @@ partial class VapePet
         RectangleF all = new RectangleF(B(3), B(3), W0 - B(6), H0 - B(6));
         using (GraphicsPath p = RoundRect(all.X, all.Y, all.Width, all.Height, B(20)))
         {
-            // матовое стекло: размытое то, что под панелью, + тонировка + белая дымка сверху
-            bool blur = bigBlur != null;
-            if (blur) { GraphicsState st = g.Save(); g.SetClip(p); g.DrawImageUnscaled(bigBlur, 0, 0); g.Restore(st); }
-            using (LinearGradientBrush b = new LinearGradientBrush(all, Color.FromArgb(blur ? 205 : 238, 24, 32, 47), Color.FromArgb(blur ? 220 : 246, 10, 15, 24), 90f)) g.FillPath(b, p);
-            using (LinearGradientBrush w = new LinearGradientBrush(all, Color.FromArgb(28, 35, 205, 200), Color.FromArgb(3, 255, 157, 52), 25f)) g.FillPath(w, p);
-            using (LinearGradientBrush eb = new LinearGradientBrush(RectangleF.Inflate(all, 1, 1), Color.FromArgb(225, 35, 205, 200), Color.FromArgb(160, 255, 157, 52), 15f))
-            using (Pen pen = new Pen(eb, B(1.3f))) g.DrawPath(pen, p);
-            using (GraphicsPath ip = RoundRect(all.X + B(1.5f), all.Y + B(1.5f), all.Width - B(3), all.Height - B(3), B(18.5f)))
-            using (Pen inner = new Pen(Color.FromArgb(55, 91, 113, 143), 1f)) g.DrawPath(inner, ip);
+            using (var fill = new SolidBrush(Color.FromArgb(30, 24, 21))) g.FillPath(fill, p);
+            using (var border = new Pen(Color.FromArgb(116, 83, 66), B(1))) g.DrawPath(border, p);
         }
         using (Font fTitle = new Font("Segoe UI Semibold", B(15), FontStyle.Bold, GraphicsUnit.Pixel))
         using (Font fBig = new Font("Segoe UI Semibold", B(13), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -319,17 +302,10 @@ partial class VapePet
             y = vc.Bottom + B(6);
 
             // --- интернет
-            RectangleF ic = new RectangleF(x0, y, cw, B(56)); Hit(ic, delegate { SpeedTest(); }); Glass(g, ic, B(12), Hov(ic));
-            Wifi(g, ic.X + B(26), ic.Y + B(31), B(17), netDown ? Color.FromArgb(240, 90, 90) : Color.FromArgb(80, 190, 255));
-            STr(g, "Интернет", fBig, tx, ic.X + B(52), ic.Y + B(9));
-            Color nc = netDown ? Color.FromArgb(240, 90, 90) : Color.FromArgb(90, 225, 130);
-            string ns = netDown ? "Нет связи · " + (int)(DateTime.Now - netDownSince).TotalMinutes + " мин" : netSpeedBps > 0 ? "Скорость " + Mbit(netSpeedBps) : "Подключение активно";
-            using (SolidBrush sb = new SolidBrush(nc)) { g.FillEllipse(sb, ic.X + B(53), ic.Y + B(34), B(6), B(6)); STr(g, ns, fS, sb, ic.X + B(61), ic.Y + B(29)); }
-            float sx = ic.X + B(168);
-            using (SolidBrush db = new SolidBrush(Color.FromArgb(90, 180, 255))) STr(g, "↓", fB, db, sx, ic.Y + B(9));
-            using (SolidBrush ub = new SolidBrush(Color.FromArgb(255, 120, 150))) STr(g, "↑", fB, ub, sx, ic.Y + B(29));
-            STr(g, Mbit(netRx), fS, tx, sx + B(11), ic.Y + B(10)); STr(g, Mbit(netTx), fS, tx, sx + B(11), ic.Y + B(30));
-            Spark(g, new RectangleF(ic.Right - B(74), ic.Y + B(10), B(64), B(36)), NetSeries(), Color.FromArgb(80, 170, 255));
+            RectangleF ic = new RectangleF(x0, y, cw, B(56));
+            bigInternetCard = ic;
+            Hit(ic, delegate { SpeedTest(); });
+            DrawInternetCard(g, ic);
             y = ic.Bottom + B(6);
 
             // --- курсы
@@ -371,6 +347,27 @@ partial class VapePet
                 using (StringFormat sc = new StringFormat()) { sc.Alignment = StringAlignment.Center; STr(g, tl[i], fS, tx, new RectangleF(br.X - B(4), br.Y + B(32), br.Width + B(8), B(26)), sc); }
             }
         }
+    }
+
+    void DrawInternetCard(Graphics g, RectangleF ic)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Glass(g, ic, B(12), Hov(ic));
+        using var head = new Font("Segoe UI Semibold", B(13), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var bold = new Font("Segoe UI Semibold", B(10), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var small = new Font("Segoe UI", B(9), FontStyle.Regular, GraphicsUnit.Pixel);
+        using var tx = new SolidBrush(Txt);
+            Wifi(g, ic.X + B(26), ic.Y + B(31), B(17), netDown ? Color.FromArgb(240, 90, 90) : Color.FromArgb(80, 190, 255));
+            STr(g, "Интернет", head, tx, ic.X + B(52), ic.Y + B(9));
+            Color nc = netDown ? Color.FromArgb(240, 90, 90) : Color.FromArgb(90, 225, 130);
+            string ns = netDown ? "Нет связи · " + (int)(DateTime.Now - netDownSince).TotalMinutes + " мин" : netSpeedBps > 0 ? "Скорость " + Mbit(netSpeedBps) : "Подключение активно";
+            using (SolidBrush sb = new SolidBrush(nc)) { g.FillEllipse(sb, ic.X + B(53), ic.Y + B(34), B(6), B(6)); STr(g, ns, small, sb, ic.X + B(61), ic.Y + B(29)); }
+            float sx = ic.X + B(168);
+            using (SolidBrush db = new SolidBrush(Color.FromArgb(90, 180, 255))) STr(g, "↓", bold, db, sx, ic.Y + B(9));
+            using (SolidBrush ub = new SolidBrush(Color.FromArgb(255, 120, 150))) STr(g, "↑", bold, ub, sx, ic.Y + B(29));
+            STr(g, Mbit(netRx), small, tx, sx + B(11), ic.Y + B(10)); STr(g, Mbit(netTx), small, tx, sx + B(11), ic.Y + B(30));
+            Spark(g, new RectangleF(ic.Right - B(74), ic.Y + B(10), B(64), B(36)), NetSeries(), Color.FromArgb(80, 170, 255));
     }
 
     float[] NetSeries()
