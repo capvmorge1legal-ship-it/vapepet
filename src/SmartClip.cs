@@ -167,9 +167,9 @@ partial class VapePet
 
     double RateNum(char cur)
     {
-        if (rateLine == null) return 0;
-        Match m = Regex.Match(rateLine, Regex.Escape(cur.ToString()) + @"\s*([0-9]+,[0-9]+)");
-        double v; return m.Success && double.TryParse(m.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0;
+        EnsureCurrencyCache();
+        if (currency == null) return 0;
+        return (double)(cur == '$' ? currency.Current.USD : cur == '€' ? currency.Current.EUR : 0);
     }
 
     void ClipPut(string text) { try { clipSelf = true; Clipboard.SetText(text); } catch { clipSelf = false; } }

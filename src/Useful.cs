@@ -350,56 +350,11 @@ partial class VapePet
         return false;
     }
 
-    // ---------- курс валют ЦБ
-    void ShowRates()
-    {
-        Say("Смотрю курс…", me.X, CatTop(me) - U(1), 'U');
-        ThreadPool.QueueUserWorkItem(delegate
-        {
-            string msg;
-            try
-            {
-                msg = RatesText(true);
-            }
-            catch { msg = "Не достучался до ЦБ :("; }
-            try { BeginInvoke((Action)delegate { Say(msg, me.X, CatTop(me) - U(1), 'G'); }); } catch { }
-        });
-    }
     static string HttpT(string url, int ms, Encoding enc)
     {
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
         HttpWebRequest rq = (HttpWebRequest)WebRequest.Create(url); rq.Timeout = ms; rq.ReadWriteTimeout = ms; rq.UserAgent = "Mozilla/5.0 VapePet/1.0";
         using (WebResponse rs = rq.GetResponse()) using (StreamReader sr = new StreamReader(rs.GetResponseStream(), enc)) return sr.ReadToEnd();
-    }
-
-    // курс: сначала cbr-xml-daily (со стрелками), если не отвечает — напрямую с cbr.ru
-    static string RatesText(bool cny)
-    {
-        try
-        {
-            string j = HttpT("https://www.cbr-xml-daily.ru/daily_json.js", 7000, Encoding.UTF8);
-            return "$ " + Rate(j, "USD") + "   € " + Rate(j, "EUR") + (cny ? "   ¥ " + Rate(j, "CNY") : "");
-        }
-        catch { }
-        string x = HttpT("https://www.cbr.ru/scripts/XML_daily.asp", 15000, Encoding.GetEncoding(1251));
-        return "$ " + RateX(x, "USD") + "   € " + RateX(x, "EUR") + (cny ? "   ¥ " + RateX(x, "CNY") : "");
-    }
-    static string RateX(string x, string code)
-    {
-        Match m = Regex.Match(x, "<CharCode>" + code + "</CharCode>.*?<Nominal>([0-9]+)</Nominal>.*?<Value>([0-9]+,[0-9]+)</Value>", RegexOptions.Singleline);
-        if (!m.Success) throw new Exception("нет " + code);
-        double v = double.Parse(m.Groups[2].Value.Replace(',', '.'), CultureInfo.InvariantCulture) / double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-        return v.ToString("0.00", new CultureInfo("ru-RU"));
-    }
-
-    static string Rate(string j, string code)
-    {
-        Match m = Regex.Match(j, "\"" + code + "\"\\s*:\\s*\\{[^}]*?\"Nominal\"\\s*:\\s*([0-9]+)[^}]*?\"Value\"\\s*:\\s*([0-9.]+)[^}]*?\"Previous\"\\s*:\\s*([0-9.]+)", RegexOptions.Singleline);
-        if (!m.Success) return "?";
-        double nom = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-        double v = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) / nom, p = double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) / nom;
-        string arrow = v > p + 0.005 ? "↑" : (v < p - 0.005 ? "↓" : "");
-        return v.ToString("0.00", new CultureInfo("ru-RU")) + arrow;
     }
 
     // ---------- место на диске
@@ -853,28 +808,10 @@ partial class VapePet
     }
     // ================= панель полезного (вместо здоровья и денег) =================
     public bool panelShow = true;
-    string rateLine; bool rateFail; DateTime rateAt = DateTime.MinValue; volatile bool rateBusy;
-    static string RateCache { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_rates.txt"); } }
     // автозамер скорости раз в 20 минут (короткий, до 6 с)
     volatile int netSpeedBps = -1; DateTime speedAt = DateTime.MinValue;
     List<KeyValuePair<RectangleF, Action>> panelHits = new List<KeyValuePair<RectangleF, Action>>();
     bool netChecked;
-
-    void RatesQuiet()
-    {
-        if (rateBusy) return; rateBusy = true;
-        ThreadPool.QueueUserWorkItem(delegate
-        {
-            try
-            {
-                string l = RatesText(false);
-                try { File.WriteAllText(RateCache, l, Encoding.UTF8); } catch { }
-                BeginInvoke((Action)delegate { rateLine = l; rateFail = false; rateAt = DateTime.Now; });
-            }
-            catch { try { BeginInvoke((Action)delegate { rateFail = true; rateAt = DateTime.Now.AddMinutes(-118); }); } catch { } }
-            rateBusy = false;
-        });
-    }
 
     // ---------- VPN и где «находится» компьютер
     volatile string vpnName;      // имя подключённого VPN или null
@@ -1030,8 +967,7 @@ partial class VapePet
     {
         if (panelShow && tick > 30 * 3 && (DateTime.Now - vpnAt).TotalSeconds >= 6) VpnCheck(false);
         if (!panelShow) return;
-        if (rateLine == null && rateAt == DateTime.MinValue) { try { if (File.Exists(RateCache)) rateLine = File.ReadAllText(RateCache, Encoding.UTF8).Trim(); } catch { } }
-        if ((DateTime.Now - rateAt).TotalHours >= 2 && tick > 30 * 8) RatesQuiet();
+        if (tick > 30 * 8 && tick % 30 == 0) _ = RequestCurrency(false);
         if (netWatch && !netDown && !speedRunning && tick > 30 * 20 && (DateTime.Now - speedAt).TotalMinutes >= 20)
         {
             speedAt = DateTime.Now; speedRunning = true;
@@ -1070,7 +1006,9 @@ partial class VapePet
             rows.Insert(0, r);
         }
         if (netShowSpeed && netBytesAt != DateTime.MinValue) { r = new PRow(); r.Text = "↓ " + Mbit(netRx) + "   ↑ " + Mbit(netTx); r.Dot = Color.Empty; rows.Add(r); }
-        r = new PRow(); r.Text = rateLine ?? (rateFail ? "Курс: ЦБ не ответил, повторю" : "Курс: загружаю…"); r.Dot = Color.Empty; r.Click = delegate { RatesQuiet(); ShowRates(); }; rows.Add(r);
+        r = new PRow { Text = CurrencyLine(false), Dot = Color.Empty, Click = ShowRates };
+        if (CurrencyStale) r.TextC = Color.FromArgb(165, 171, 184);
+        rows.Add(r);
         foreach (Alarm a in alarms)
         {
             TimeSpan left = a.At - DateTime.Now; if (left.TotalSeconds < 0) left = TimeSpan.Zero;
