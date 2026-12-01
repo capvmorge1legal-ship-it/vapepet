@@ -386,6 +386,7 @@ public partial class VapePet : Form
             if (prof) ProfTick();
         };
         if (preview) return;
+        FormClosed += delegate { DisposeFloatingWidgets(); };
         Microsoft.Win32.SystemEvents.SessionSwitch += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.PowerModeChanged += delegate { needReset = 3; };

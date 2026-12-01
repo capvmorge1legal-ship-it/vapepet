@@ -60,6 +60,7 @@ partial class VapePet
             try { if (roaming) EndRoam(); } catch { }
             try { if (chasing) EndChase(); } catch { }
             ShowWindow(Handle, 0);
+            HideFloatingWidgets();
         }
         else { ShowWindow(Handle, 4); hudDirty = true; RenderFrame(); }
     }

@@ -76,6 +76,12 @@ partial class VapePet
                 if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_quick") quickWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_row_position") widgetRowPosition = ParseWidgetPoint(val);
+                if (k == "widget_row_pinned") widgetRowPinned = val == "1";
+                if (k == "widget_row_vertical") widgetRowVertical = val == "1";
+                if (k == "widget_pinned")
+                    foreach (string id in val.Split(','))
+                        if (id == "weather" || id == "info" || id == "music" || id == "quick") pinnedWidgets.Add(id);
                 if (k == "widget_weather_size") weatherWidgetSize = ParseWidgetSize(val);
                 if (k == "widget_info_size") infoWidgetSize = ParseWidgetSize(val);
                 if (k == "widget_music_size") musicWidgetSize = ParseWidgetSize(val);
@@ -130,6 +136,10 @@ partial class VapePet
             sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
             sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
             sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos));
+            sl.Add("widget_row_position=" + WidgetPoint(widgetRowPosition));
+            sl.Add("widget_row_pinned=" + (widgetRowPinned ? "1" : "0"));
+            sl.Add("widget_row_vertical=" + (widgetRowVertical ? "1" : "0"));
+            sl.Add("widget_pinned=" + string.Join(",", pinnedWidgets));
             sl.Add("widget_weather_size=" + WidgetSize(weatherWidgetSize));
             sl.Add("widget_info_size=" + WidgetSize(infoWidgetSize));
             sl.Add("widget_music_size=" + WidgetSize(musicWidgetSize));

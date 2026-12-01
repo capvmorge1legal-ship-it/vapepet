@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
@@ -14,6 +15,8 @@ partial class VapePet
     Bitmap mediaArtwork;
     TimeSpan mediaPosition, mediaDuration;
     int mediaPollT;
+    bool browserMusicStarted;
+    bool HasMusicSession => musicFromBrowser || mediaSession != null;
 
     async void MediaInit()
     {
@@ -22,18 +25,34 @@ partial class VapePet
         try
         {
             mediaManager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            MediaRefresh();
         }
         catch (Exception ex) { GuardLog("медиасессия", ex); }
         finally { mediaBusy = false; }
+        MediaRefresh();
     }
 
     void MediaTick()
     {
-        if (++mediaPollT < 30) return;
+        if (!browserMusicStarted)
+        {
+            browserMusicStarted = true;
+            StartBrowserMusic();
+        }
+        if (++mediaPollT < 15) return;
         mediaPollT = 0;
+        if (RefreshBrowserMusic()) return;
         if (mediaManager == null) { MediaInit(); return; }
         MediaRefresh();
+    }
+
+    GlobalSystemMediaTransportControlsSession FindMediaSession()
+    {
+        var current = mediaManager?.GetCurrentSession();
+        if (current?.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            return current;
+        return mediaManager?.GetSessions().FirstOrDefault(session =>
+            session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            ?? current;
     }
 
     async void MediaRefresh()
@@ -42,7 +61,7 @@ partial class VapePet
         mediaBusy = true;
         try
         {
-            GlobalSystemMediaTransportControlsSession s = mediaManager.GetCurrentSession();
+            var s = FindMediaSession();
             if (s == null)
             {
                 mediaSession = null; mediaTitle = mediaArtist = mediaSource = "";
@@ -53,6 +72,7 @@ partial class VapePet
             mediaSession = s;
             mediaSource = s.SourceAppUserModelId ?? "";
             var p = await s.TryGetMediaPropertiesAsync();
+            if (musicFromBrowser) return;
             string title = p?.Title ?? "";
             string artist = p?.Artist ?? "";
             if (title != mediaTitle || artist != mediaArtist || p?.Thumbnail == null)
@@ -64,7 +84,7 @@ partial class VapePet
             {
                 try
                 {
-                    if (p.Thumbnail != null)
+                    if (p.Thumbnail != null && mediaArtwork == null)
                     {
                         using (IRandomAccessStreamWithContentType rs = await p.Thumbnail.OpenReadAsync())
                         {
@@ -112,18 +132,35 @@ partial class VapePet
 
     async void MediaToggle()
     {
-        try { if (mediaSession != null) await mediaSession.TryTogglePlayPauseAsync(); }
+        if (SendBrowserMusic("toggle")) return;
+        try
+        {
+            var session = FindMediaSession();
+            if (session == null) return;
+            var playback = session.GetPlaybackInfo();
+            var controls = playback?.Controls;
+            bool playing = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            bool accepted = controls?.IsPlayPauseToggleEnabled == true && await session.TryTogglePlayPauseAsync();
+            if (!accepted)
+            {
+                if (playing && controls?.IsPauseEnabled == true) accepted = await session.TryPauseAsync();
+                else if (!playing && controls?.IsPlayEnabled == true) accepted = await session.TryPlayAsync();
+            }
+            if (!accepted) LifeSay("Плеер не принял команду");
+        }
         catch (Exception ex) { GuardLog("медиа: play/pause", ex); }
         MediaRefresh();
     }
     async void MediaNext()
     {
+        if (SendBrowserMusic("next")) return;
         try { if (mediaSession != null) await mediaSession.TrySkipNextAsync(); }
         catch (Exception ex) { GuardLog("медиа: следующий", ex); }
         MediaRefresh();
     }
     async void MediaPrev()
     {
+        if (SendBrowserMusic("previous")) return;
         try { if (mediaSession != null) await mediaSession.TrySkipPreviousAsync(); }
         catch (Exception ex) { GuardLog("медиа: предыдущий", ex); }
         MediaRefresh();
@@ -131,6 +168,7 @@ partial class VapePet
 
     async void MediaSeek(double fraction)
     {
+        if (SendBrowserMusic("seek", fraction)) return;
         var session = mediaSession;
         if (session == null || mediaDuration <= TimeSpan.Zero) return;
         try

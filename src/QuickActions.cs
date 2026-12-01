@@ -41,18 +41,20 @@ partial class VapePet
 
     void DrawQuickFloat(Graphics g, Rectangle r)
     {
+        Rectangle[] buttons = QuickButtons(r.Width);
         DrawWidgetShell(g, r, "Быстрые действия", Color.FromArgb(255, 157, 52), "lightning");
-        DrawQuickButton(g, QuickButtons[0], "screenshot", "Скриншот", Color.FromArgb(216, 224, 238));
-        DrawQuickButton(g, QuickButtons[1], "record", "Записать\nэкран", Color.FromArgb(232, 93, 76));
-        DrawQuickButton(g, QuickButtons[2], "note", "Заметка", Color.FromArgb(216, 224, 238));
-        DrawQuickButton(g, QuickButtons[3], "timer", "Таймер", Color.FromArgb(216, 224, 238));
+        DrawQuickButton(g, buttons[0], "screenshot", "Скриншот", Color.FromArgb(216, 224, 238));
+        DrawQuickButton(g, buttons[1], "record", "Записать\nэкран", Color.FromArgb(232, 93, 76));
+        DrawQuickButton(g, buttons[2], "note", "Заметка", Color.FromArgb(216, 224, 238));
+        DrawQuickButton(g, buttons[3], "timer", "Таймер", Color.FromArgb(216, 224, 238));
     }
 
-    static readonly Rectangle[] QuickButtons =
+    static Rectangle[] QuickButtons(int width)
     {
-        new Rectangle(15, 44, 120, 80), new Rectangle(145, 44, 120, 80),
-        new Rectangle(15, 132, 120, 73), new Rectangle(145, 132, 120, 73)
-    };
+        int column = (width - 30) / 2;
+        return new[] { new Rectangle(10, 42, column, 49), new Rectangle(20 + column, 42, column, 49),
+            new Rectangle(10, 98, column, 49), new Rectangle(20 + column, 98, column, 49) };
+    }
 
     static void DrawQuickButton(Graphics g, Rectangle r, string kind, string text, Color accent)
     {
@@ -63,7 +65,7 @@ partial class VapePet
             using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(48, 48, 61), Color.FromArgb(34, 37, 48), 90f)) g.FillPath(b, p);
             using (Pen edge = new Pen(Color.FromArgb(92, accent), 1f)) g.DrawPath(edge, p);
         }
-        float cx=r.X+r.Width/2f, cy=r.Y+23;
+        float cx=r.X+20, cy=r.Y+r.Height/2f;
         using(Pen pen=new Pen(accent,2.2f))
         using(SolidBrush br=new SolidBrush(accent))
         {
@@ -91,17 +93,18 @@ partial class VapePet
                 g.DrawLine(pen,cx-4,cy-13,cx+4,cy-13);
             }
         }
-        using(Font ft=new Font("Segoe UI Semibold",14f,FontStyle.Regular,GraphicsUnit.Pixel))
+        using(Font ft=new Font("Segoe UI Semibold",12f,FontStyle.Regular,GraphicsUnit.Pixel))
         using(SolidBrush tb=new SolidBrush(Color.FromArgb(244,247,251)))
         using(StringFormat sf=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
-            g.DrawString(text,ft,tb,new RectangleF(r.X+6,r.Y+40,r.Width-12,r.Height-42),sf);
+            g.DrawString(text,ft,tb,new RectangleF(r.X+36,r.Y,r.Width-42,r.Height),sf);
     }
 
-    void QuickActionClick(Point p)
+    void QuickActionClick(Point p, int width)
     {
-        if (QuickButtons[0].Contains(p)) QuickScreenshot();
-        else if (QuickButtons[1].Contains(p)) QuickRecord();
-        else if (QuickButtons[2].Contains(p)) QuickNote();
-        else if (QuickButtons[3].Contains(p)) AskTimer();
+        Rectangle[] buttons = QuickButtons(width);
+        if (buttons[0].Contains(p)) QuickScreenshot();
+        else if (buttons[1].Contains(p)) QuickRecord();
+        else if (buttons[2].Contains(p)) QuickNote();
+        else if (buttons[3].Contains(p)) AskTimer();
     }
 }

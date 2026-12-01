@@ -329,6 +329,7 @@ partial class VapePet
         sets.DropDownItems.Add(MenuHeader("Интеграции"));
         sets.DropDownItems.Add(new ToolStripMenuItem("Токен МойСклад…", Badge("⌕", Color.FromArgb(70, 170, 100)), delegate { MsTokenDialog(); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Показать все виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ShowAllWidgets(); }));
+        sets.DropDownItems.Add(new ToolStripMenuItem("Собрать / разъединить виджеты", Badge("▦", Color.FromArgb(35, 205, 200)), delegate { ToggleWidgetRow(null); }));
         sets.DropDownItems.Add(new ToolStripMenuItem("Сбросить расположение виджетов", Badge("⌂", Color.FromArgb(110, 118, 140)), delegate { ResetWidgetLayout(); }));
 
         sets.DropDownItems.Add(MenuHeader("Обновления"));

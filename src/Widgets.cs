@@ -12,20 +12,109 @@ partial class VapePet
     public Point? weatherWidgetPos, infoWidgetPos, musicWidgetPos, quickWidgetPos;
     public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
     ToolStripMenuItem weatherToggle, infoToggle, musicToggle, quickToggle, floatingToggle, networkToggle, mainNetworkToggle;
+    readonly HashSet<string> pinnedWidgets = new HashSet<string>();
+    Point? widgetRowPosition;
+    Point widgetRowDisplayPosition;
+    bool HasWidgetRow => widgetRowPosition.HasValue;
+    bool widgetRowPinned;
+    bool widgetRowVertical;
     int widgetsTick;
+
+    IEnumerable<FloatingWidget> VisibleWidgets()
+    {
+        foreach (var widget in new[] { weatherFloat, infoFloat, musicFloat, quickFloat })
+            if (widget != null && !widget.IsDisposed && widget.Visible) yield return widget;
+    }
+
+    bool IsRowLeader(FloatingWidget widget)
+    {
+        foreach (var visible in VisibleWidgets()) return ReferenceEquals(widget, visible);
+        return false;
+    }
+
+    void ToggleWidgetRow(FloatingWidget source)
+    {
+        if (widgetRowPosition.HasValue)
+        {
+            widgetRowPosition = null;
+            widgetRowPinned = false;
+            if (weatherFloat != null && weatherWidgetPos.HasValue) weatherFloat.Location = weatherWidgetPos.Value;
+            if (infoFloat != null && infoWidgetPos.HasValue) infoFloat.Location = infoWidgetPos.Value;
+            if (musicFloat != null && musicWidgetPos.HasValue) musicFloat.Location = musicWidgetPos.Value;
+            if (quickFloat != null && quickWidgetPos.HasValue) quickFloat.Location = quickWidgetPos.Value;
+        }
+        else
+        {
+            weatherWidgetPos = weatherFloat?.Location;
+            infoWidgetPos = infoFloat?.Location;
+            musicWidgetPos = musicFloat?.Location;
+            quickWidgetPos = quickFloat?.Location;
+            if (source == null)
+                foreach (var widget in VisibleWidgets()) { source = widget; break; }
+            if (source == null) return;
+            widgetRowPosition = source.Location;
+        }
+        SyncFloatingVisibility();
+        foreach (var widget in VisibleWidgets()) widget.Invalidate();
+        SaveSettings();
+    }
+
+    void PositionWidgetRow()
+    {
+        if (!widgetRowPosition.HasValue) return;
+        const int gap = 6;
+        int width = 0, height = 0;
+        foreach (var widget in VisibleWidgets())
+        {
+            if (widgetRowVertical)
+            {
+                width = Math.Max(width, widget.Width);
+                height += (height == 0 ? 0 : gap) + widget.Height;
+            }
+            else
+            {
+                width += (width == 0 ? 0 : gap) + widget.Width;
+                height = Math.Max(height, widget.Height);
+            }
+        }
+        if (width == 0) return;
+        Point anchor = widgetRowPosition.Value;
+        Rectangle area = Screen.FromPoint(anchor).WorkingArea;
+        anchor = new Point(Math.Clamp(anchor.X, area.Left, Math.Max(area.Left, area.Right - width)),
+            Math.Clamp(anchor.Y, area.Top, Math.Max(area.Top, area.Bottom - height)));
+        widgetRowDisplayPosition = anchor;
+        Point cursor = anchor;
+        foreach (var widget in VisibleWidgets())
+        {
+            Point position = cursor;
+            position.Offset(widgetRowVertical ? (width - widget.Width) / 2 : 0,
+                widgetRowVertical ? 0 : (height - widget.Height) / 2);
+            if (widget.Location != position) widget.Location = position;
+            cursor.Offset(widgetRowVertical ? 0 : widget.Width + gap,
+                widgetRowVertical ? widget.Height + gap : 0);
+        }
+    }
+
+    void SetWidgetRowDirection(FloatingWidget source, bool vertical)
+    {
+        widgetRowVertical = vertical;
+        if (!HasWidgetRow) { ToggleWidgetRow(source); return; }
+        PositionWidgetRow();
+        SaveSettings();
+    }
     bool uiPreviewData;
 
     void EnsureFloatingWidgets()
     {
-        if (!floatingWidgets) { HideFloatingWidgets(); return; }
+        if (!floatingWidgets || fsHidden) { HideFloatingWidgets(); return; }
         if (weatherFloat == null || weatherFloat.IsDisposed)
-            weatherFloat = NewWidget("weather", new Size(320, 150), weatherWidgetPos, weatherWidgetSize, DrawWeatherFloat, delegate { wxShow = false; SaveSettings(); HudChanged(); });
+            weatherFloat = NewWidget("weather", new Size(240, 112), weatherWidgetPos, weatherWidgetSize, DrawWeatherFloat, delegate { wxShow = false; SaveSettings(); HudChanged(); });
         if (infoFloat == null || infoFloat.IsDisposed)
-            infoFloat = NewWidget("info", new Size(320, 205), infoWidgetPos, infoWidgetSize, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
+            infoFloat = NewWidget("info", new Size(240, InfoHeight()), infoWidgetPos, infoWidgetSize, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
         if (musicFloat == null || musicFloat.IsDisposed)
-            musicFloat = NewWidget("music", new Size(280, 150), musicWidgetPos, musicWidgetSize, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
+            musicFloat = NewWidget("music", new Size(200, 66), musicWidgetPos, musicWidgetSize.Height == 66 ? musicWidgetSize : Size.Empty, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
         if (quickFloat == null || quickFloat.IsDisposed)
-            quickFloat = NewWidget("quick", new Size(280, 220), quickWidgetPos, quickWidgetSize, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
+            quickFloat = NewWidget("quick", new Size(280, 158), quickWidgetPos, quickWidgetSize, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
         SyncFloatingVisibility();
     }
 
@@ -41,10 +130,13 @@ partial class VapePet
         else pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 262);
         FloatingWidget w = new FloatingWidget(this, id, baseSize, actualSize, pos, draw, hide);
         w.LayoutChanged = delegate (Point p, Size? size) {
-            if (id == "weather") weatherWidgetPos = p;
-            else if (id == "info") infoWidgetPos = p;
-            else if (id == "music") musicWidgetPos = p;
-            else quickWidgetPos = p;
+            if (!widgetRowPosition.HasValue)
+            {
+                if (id == "weather") weatherWidgetPos = p;
+                else if (id == "info") infoWidgetPos = p;
+                else if (id == "music") musicWidgetPos = p;
+                else quickWidgetPos = p;
+            }
             if (size.HasValue)
             {
                 if (id == "weather") weatherWidgetSize = size.Value;
@@ -52,6 +144,7 @@ partial class VapePet
                 else if (id == "music") musicWidgetSize = size.Value;
                 else quickWidgetSize = size.Value;
             }
+            PositionWidgetRow();
             SaveSettings();
         };
         return w;
@@ -67,18 +160,30 @@ partial class VapePet
         if (quickToggle != null) quickToggle.Checked = quickWidgetShow;
         if (floatingToggle != null) floatingToggle.Checked = floatingWidgets;
         UpdateWeatherMenu();
-        if (!floatingWidgets) { HideFloatingWidgets(); return; }
-        SetWidgetVisible(weatherFloat, wxShow);
-        SetWidgetVisible(infoFloat, panelShow);
-        SetWidgetVisible(musicFloat, musicWidgetShow);
-        SetWidgetVisible(quickFloat, quickWidgetShow);
+        if (!floatingWidgets || fsHidden) { HideFloatingWidgets(); return; }
+        bool shown = SetWidgetVisible(weatherFloat, wxShow);
+        shown |= SetWidgetVisible(infoFloat, panelShow);
+        shown |= SetWidgetVisible(musicFloat, musicWidgetShow);
+        shown |= SetWidgetVisible(quickFloat, quickWidgetShow);
+        PositionWidgetRow();
+        if (shown && !MenuOpen && !NoteOver)
+        {
+            var catWindow = roaming ? (Form)roamWin : chasing ? chaseWin : this;
+            if (catWindow?.IsHandleCreated == true)
+                SetWindowPos(catWindow.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        }
     }
 
-    static void SetWidgetVisible(FloatingWidget f, bool on)
+    static bool SetWidgetVisible(FloatingWidget f, bool on)
     {
-        if (f == null || f.IsDisposed) return;
-        if (on) { f.KeepOnScreen(); if (!f.Visible) f.Show(); }
+        if (f == null || f.IsDisposed) return false;
+        if (on)
+        {
+            f.KeepOnScreen();
+            if (!f.Visible) { f.Show(); return true; }
+        }
         else if (f.Visible) f.Hide();
+        return false;
     }
 
     void HideFloatingWidgets()
@@ -95,12 +200,20 @@ partial class VapePet
 
     void ResetWidgetLayout()
     {
+        widgetRowPosition = null; widgetRowPinned = false;
         weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = null;
         weatherWidgetSize = infoWidgetSize = musicWidgetSize = quickWidgetSize = Size.Empty;
-        foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat })
-            try { if (f != null && !f.IsDisposed) f.Close(); } catch { }
-        weatherFloat = infoFloat = musicFloat = quickFloat = null;
+        DisposeFloatingWidgets();
         EnsureFloatingWidgets(); SaveSettings(); HudChanged();
+    }
+
+    void DisposeFloatingWidgets()
+    {
+        weatherFloat?.Dispose();
+        infoFloat?.Dispose();
+        musicFloat?.Dispose();
+        quickFloat?.Dispose();
+        weatherFloat = infoFloat = musicFloat = quickFloat = null;
     }
 
     void WidgetsTick()
@@ -109,13 +222,15 @@ partial class VapePet
         widgetsTick = 0;
         EnsureFloatingWidgets();
         foreach (FloatingWidget w in new FloatingWidget[] { weatherFloat, infoFloat, musicFloat, quickFloat })
-            try { if (w != null && !w.IsDisposed && w.Visible) w.Invalidate(); } catch { }
+            try { if (w != null && !w.IsDisposed && w.Visible) w.RefreshContent(); } catch { }
+        PositionWidgetRow();
     }
 
-    static readonly Rectangle InfoExpand = new Rectangle(257, 5, 31, 32);
-    static Rectangle InfoRowBounds(int index) => new Rectangle(13, 45 + index * 30, 294, 28);
+    static Rectangle InfoExpand(int width) => new Rectangle(width - 86, 6, 24, 24);
+    static Rectangle InfoRowBounds(int index, int width) => new Rectangle(8, 37 + index * 22, width - 16, 20);
+    int InfoHeight() => 43 + Math.Max(1, Math.Min(5, (uiPreviewData ? PreviewPanelRows() : PanelRows()).Count)) * 22;
 
-    void DrawWidgetShell(Graphics g, Rectangle r, string title, Color accent, string icon = "")
+    void DrawWidgetShell(Graphics g, Rectangle r, string title, Color accent, string icon = "", bool compact = false, bool divider = true)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
@@ -128,12 +243,13 @@ partial class VapePet
             using (LinearGradientBrush border = new LinearGradientBrush(card, accent, Color.FromArgb(247, 159, 107), 35f))
             using (Pen edge = new Pen(border, 1.6f)) g.DrawPath(edge, p);
         }
+        if (divider)
         using (Pen shine = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
             g.DrawLine(shine, 18, 35, r.Width - 18, 35);
 
-        using (Font ft = new Font("Segoe UI Semibold", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font ft = new Font("Segoe UI Semibold", compact ? 14f : 17f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (SolidBrush tb = new SolidBrush(Color.FromArgb(245, 248, 252)))
-            g.DrawString(title, ft, tb, icon.Length == 0 ? 16 : 51, 10);
+            g.DrawString(title, ft, tb, compact ? 30 : icon.Length == 0 ? 16 : 51, 10);
         if (icon == "lightning")
             using (Brush ib = new SolidBrush(MenuAc))
                 g.FillPolygon(ib, new[] { new Point(30, 8), new Point(19, 23), new Point(26, 23),
@@ -193,43 +309,46 @@ partial class VapePet
             g.Restore(st);
         }
 
-        using (Font city = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font city = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (StringFormat cityFormat = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
             g.DrawString(string.IsNullOrWhiteSpace(wxCity) ? "Погода" : wxCity, city, Brushes.White,
-                new RectangleF(39, 9, r.Width - 55, 24), cityFormat);
+                new RectangleF(39, 9, r.Width - 98, 24), cityFormat);
         g.FillPolygon(Brushes.WhiteSmoke, new[] { new Point(17, 20), new Point(29, 20), new Point(23, 29) });
         g.FillEllipse(Brushes.WhiteSmoke, 17, 13, 12, 12);
         g.FillEllipse(Brushes.MidnightBlue, 21, 17, 4, 4);
 
-        using (Font temp = new Font("Segoe UI Semibold", 42f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font mid = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font temp = new Font("Segoe UI Semibold", 30f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font mid = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (Font small = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
         using (Brush white = new SolidBrush(Color.FromArgb(248, 250, 253)))
         using (Brush dim = new SolidBrush(Color.FromArgb(206, 218, 234)))
         {
             if (!wxOk)
             {
-                g.DrawString(wxErr != null ? "Нет связи" : "Загрузка…", mid, white, 20, 66);
+                g.DrawString(wxErr != null ? "Нет связи" : "Загрузка…", mid, white, 17, 49);
                 return;
             }
             int t = (int)Math.Round(wxTemp), fl = (int)Math.Round(wxFeels);
             string ts = (t < 0 ? "−" + (-t) : (t > 0 ? "+" + t : "0")) + "°";
-            g.DrawString(ts, temp, white, 78, 33);
-            g.DrawString(WxText(wxCode), mid, white, 81, 86);
-            g.DrawString("Ощущается " + (fl < 0 ? "−" + (-fl) : fl.ToString()) + "°", small, dim, 82, 107);
-            g.DrawString("Ветер " + wxWind.ToString("0") + " м/с", small, dim, 82, 122);
+            g.DrawString(ts, temp, white, 17, 32);
+            g.DrawString(WxText(wxCode), mid, white, 18, 66);
+            g.DrawString("Ощущается " + (fl < 0 ? "−" + (-fl) : fl.ToString()) + "°", small, dim, 18, 82);
+            g.DrawString("Ветер " + wxWind.ToString("0") + " м/с", small, dim, 18, 95);
         }
 
         if (wxCode == 0)
         {
-            using (Brush sun = new SolidBrush(Color.FromArgb(255, 208, 104))) g.FillEllipse(sun, r.Width - 83, 46, 42, 42);
+            using (Brush sun = new SolidBrush(Color.FromArgb(255, 208, 104))) g.FillEllipse(sun, r.Width - 60, 41, 29, 29);
             return;
         }
 
         using (SolidBrush cloud = new SolidBrush(Color.FromArgb(225, 238, 242, 250)))
         using (Pen cloudEdge = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
         {
-            float cx = r.Width - 53, cy = 69;
+            GraphicsState icon = g.Save();
+            g.TranslateTransform(r.Width - 45, 55);
+            g.ScaleTransform(0.70f, 0.70f);
+            const float cx = 0, cy = 0;
             g.FillEllipse(cloud, cx - 28, cy - 3, 30, 19);
             g.FillEllipse(cloud, cx - 13, cy - 17, 30, 30);
             g.FillEllipse(cloud, cx + 3, cy - 5, 28, 20);
@@ -243,6 +362,7 @@ partial class VapePet
                         if (snow) g.DrawEllipse(streak, cx + i, cy + 20, 3, 3);
                         else g.DrawLine(streak, cx + i + 3, cy + 19, cx + i, cy + 27);
             }
+            g.Restore(icon);
         }
     }
 
@@ -258,84 +378,70 @@ partial class VapePet
 
     void DrawInfoFloat(Graphics g, Rectangle r)
     {
-        DrawWidgetShell(g, r, "VapePet", Color.FromArgb(76, 205, 218), " ");
-        Paw(g, 30, 25, 10, MenuAc);
+        DrawWidgetShell(g, r, "VapePet", Color.FromArgb(76, 205, 218), compact: true);
+        Paw(g, 19, 19, 5, MenuAc);
         List<PRow> rows = uiPreviewData ? PreviewPanelRows() : PanelRows();
-        using (Font f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Font f = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (StringFormat format = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
         {
             int shown = Math.Min(5, rows.Count);
             for (int i = 0; i < shown; i++)
             {
                 PRow pr = rows[i];
-                RectangleF rr = InfoRowBounds(i);
+                RectangleF rr = InfoRowBounds(i, r.Width);
                 float y = rr.Y;
                 using (GraphicsPath p = RoundRect(rr.X, rr.Y, rr.Width, rr.Height, 8))
                 using (LinearGradientBrush b = new LinearGradientBrush(rr, Color.FromArgb(52, 47, 64, 85), Color.FromArgb(35, 29, 39, 56), 0f))
                     g.FillPath(b, p);
 
-                float tx = 22;
+                float tx = 16;
                 if (pr.Dot != Color.Empty)
                 {
-                    using (Brush halo = new SolidBrush(Color.FromArgb(40, pr.Dot))) g.FillEllipse(halo, 18, y + 7, 15, 15);
-                    using (Brush d = new SolidBrush(pr.Dot)) g.FillEllipse(d, 22, y + 11, 7, 7);
-                    tx = 39;
+                    using (Brush halo = new SolidBrush(Color.FromArgb(40, pr.Dot))) g.FillEllipse(halo, 17, y + 6, 12, 12);
+                    using (Brush d = new SolidBrush(pr.Dot)) g.FillEllipse(d, 20, y + 9, 6, 6);
+                    tx = 29;
                 }
                 using (Brush tb = new SolidBrush(pr.TextC))
-                    g.DrawString(pr.Text, f, tb, new RectangleF(tx, y + 6, rr.Right - tx - 8, 18));
+                    g.DrawString(pr.Text, f, tb, new RectangleF(tx, y + 3, rr.Right - tx - 6, 17), format);
             }
         }
         // tiny expand glyph, drawn instead of font symbol
         using (Pen p = new Pen(Color.FromArgb(205, 230, 235, 245), 1.7f))
         {
             p.StartCap = p.EndCap = LineCap.Round;
-            int x = InfoExpand.X + 10, y = InfoExpand.Y + 9;
+            Rectangle expand = InfoExpand(r.Width);
+            int x = expand.X + 6, y = expand.Y + 5;
             g.DrawLine(p, x, y + 13, x + 13, y);
             g.DrawLines(p, new[] { new Point(x + 7, y), new Point(x + 13, y), new Point(x + 13, y + 6) });
             g.DrawLines(p, new[] { new Point(x, y + 7), new Point(x, y + 13), new Point(x + 6, y + 13) });
         }
-        // graffiti wave at bottom-right
-        using (Pen p = new Pen(Color.FromArgb(110, 35, 205, 200), 3f))
-        {
-            p.StartCap=p.EndCap=LineCap.Round;
-            g.DrawArc(p,r.Width-92,r.Height-40,78,32,185,135);
-        }
+
     }
 
-    static readonly Rectangle MusicPrevious = new Rectangle(65, 106, 39, 34),
-        MusicTransport = new Rectangle(117, 101, 46, 43),
-        MusicNext = new Rectangle(176, 106, 39, 34);
-    static readonly Rectangle MusicProgress = new Rectangle(120, 76, 142, 18);
+    static readonly Rectangle MusicPrevious = new Rectangle(48, 38, 22, 21),
+        MusicTransport = new Rectangle(73, 37, 24, 23),
+        MusicNext = new Rectangle(100, 38, 22, 21);
 
-    void MusicWidgetClick(Point point)
+    static Rectangle MusicProgress(int width) => new Rectangle(128, 43, width - 137, 12);
+
+    void MusicWidgetClick(Point point, int width)
     {
+        if (!HasMusicSession) return;
+        Rectangle progress = MusicProgress(width);
         if (MusicPrevious.Contains(point)) MediaPrev();
         else if (MusicTransport.Contains(point)) MediaToggle();
         else if (MusicNext.Contains(point)) MediaNext();
-        else if (MusicProgress.Contains(point)) MediaSeek((point.X - MusicProgress.X) / (double)MusicProgress.Width);
+        else if (progress.Contains(point)) MediaSeek((point.X - progress.X) / (double)progress.Width);
     }
 
     void DrawMusicFloat(Graphics g, Rectangle r)
     {
-        Color cyan = Color.FromArgb(94, 211, 218), pink = Color.FromArgb(210, 118, 191);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        RectangleF card = new RectangleF(2,2,r.Width-4,r.Height-4);
-        using(GraphicsPath p=RoundRect(card.X,card.Y,card.Width,card.Height,15))
+        DrawWidgetShell(g, r, "", Color.FromArgb(94, 211, 218), divider: false);
+        Rectangle art = new Rectangle(8, 13, 34, 34);
+        using (GraphicsPath shape = RoundRect(art.X, art.Y, art.Width, art.Height, 6))
         {
-            using(LinearGradientBrush b=new LinearGradientBrush(card,Color.FromArgb(250,29,35,50),Color.FromArgb(252,17,21,32),90f)) g.FillPath(b,p);
-            using(Pen glow=new Pen(Color.FromArgb(48,cyan),5f)) g.DrawPath(glow,p);
-            using(LinearGradientBrush eb=new LinearGradientBrush(card,cyan,pink,0f))
-            using(Pen edge=new Pen(eb,1.2f)) g.DrawPath(edge,p);
-        }
-
-        // vinyl behind artwork
-        using (SolidBrush vinyl = new SolidBrush(Color.FromArgb(232, 17, 19, 24))) g.FillEllipse(vinyl, 45, 19, 66, 66);
-        using (Pen ring = new Pen(Color.FromArgb(62, 255, 255, 255), 1f)) { g.DrawEllipse(ring, 52, 26, 52, 52); g.DrawEllipse(ring, 60, 34, 36, 36); }
-        using (SolidBrush lbl = new SolidBrush(Color.FromArgb(230, 255, 157, 52))) g.FillEllipse(lbl, 74, 48, 8, 8);
-        Rectangle art = new Rectangle(15, 18, 66, 66);
-        using (GraphicsPath p = RoundRect(art.X, art.Y, art.Width, art.Height, 10))
-        {
-            GraphicsState st = g.Save(); g.SetClip(p);
+            GraphicsState state = g.Save();
+            g.SetClip(shape);
             if (mediaArtwork != null)
             {
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -343,46 +449,37 @@ partial class VapePet
             }
             else
             {
-                using (LinearGradientBrush b = new LinearGradientBrush(art, Color.FromArgb(236, 126, 60), Color.FromArgb(78, 49, 98), 45f)) g.FillPath(b, p);
+                using (Brush fill = new SolidBrush(Color.FromArgb(48, 55, 74))) g.FillPath(fill, shape);
+                using (Font note = new Font("Segoe UI Symbol", 16f, GraphicsUnit.Pixel))
+                    g.DrawString("♫", note, Brushes.WhiteSmoke, 16, 21);
             }
-            g.Restore(st);
-            using(Pen ep=new Pen(Color.FromArgb(100,255,255,255),1f)) g.DrawPath(ep,p);
+            g.Restore(state);
         }
 
-        using (Font title = new Font("Segoe UI Semibold", 15f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font artist = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (Brush white = new SolidBrush(Color.FromArgb(246, 248, 251)))
-        using (Brush dim = new SolidBrush(Color.FromArgb(162, 177, 198)))
+        bool available = HasMusicSession || uiPreviewData;
+        using (Font title = new Font("Segoe UI Semibold", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font artist = new Font("Segoe UI", 10f, GraphicsUnit.Pixel))
+        using (Brush dim = new SolidBrush(Color.FromArgb(185, 197, 215)))
+        using (StringFormat text = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
         {
-            string t = string.IsNullOrWhiteSpace(mediaTitle) ? "Яндекс Музыка" : mediaTitle;
-            string a = string.IsNullOrWhiteSpace(mediaArtist) ? "Нет активного трека" : mediaArtist;
-            using (StringFormat text = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-            {
-                g.DrawString(t, title, white, new RectangleF(120, 27, r.Width - 155, 22), text);
-                g.DrawString(a, artist, dim, new RectangleF(120, 52, r.Width - 137, 17), text);
-            }
+            g.DrawString(string.IsNullOrWhiteSpace(mediaTitle) ? "Музыка" : mediaTitle, title, Brushes.WhiteSmoke,
+                new RectangleF(47, 6, r.Width - 107, 16), text);
+            g.DrawString(available ? mediaArtist : "Нет подключения", artist, dim,
+                new RectangleF(47, 23, r.Width - 103, 14), text);
         }
 
-        RectangleF track = new RectangleF(MusicProgress.X, MusicProgress.Y + 8, MusicProgress.Width, 2.5f);
-        using (Brush bg = new SolidBrush(Color.FromArgb(68, 82, 104))) g.FillRectangle(bg, track);
-        if (mediaDuration.TotalMilliseconds > 1)
+        if (!available) return;
+        DrawMediaButton(g, MusicPrevious, "prev");
+        DrawMediaButton(g, MusicTransport, mediaPlaying ? "pause" : "play");
+        DrawMediaButton(g, MusicNext, "next");
+        Rectangle progress = MusicProgress(r.Width);
+        using (Brush track = new SolidBrush(Color.FromArgb(68, 82, 104)))
+            g.FillRectangle(track, progress.X, progress.Y + 5, progress.Width, 2);
+        if (mediaDuration > TimeSpan.Zero)
         {
-            float k = (float)Math.Max(0, Math.Min(1, mediaPosition.TotalMilliseconds / mediaDuration.TotalMilliseconds));
-            using (Brush ac = new SolidBrush(MenuAc)) g.FillRectangle(ac, track.X, track.Y, track.Width * k, track.Height);
-        }
-
-        if (mediaSession != null || uiPreviewData)
-        {
-            DrawMediaButton(g, MusicPrevious, "prev");
-            DrawMediaButton(g, MusicTransport, mediaPlaying ? "pause" : "play");
-            DrawMediaButton(g, MusicNext, "next");
-        }
-
-        // equalizer
-        using(Pen eq=new Pen(mediaPlaying?MenuAc:Color.FromArgb(110,125,145),2.2f))
-        {
-            float ex=r.Width-54;
-            g.DrawLine(eq,ex-8,32,ex-8,47); g.DrawLine(eq,ex-3,27,ex-3,47); g.DrawLine(eq,ex+2,35,ex+2,47);
+            float fraction = (float)Math.Clamp(mediaPosition.TotalSeconds / mediaDuration.TotalSeconds, 0, 1);
+            using (Brush played = new SolidBrush(MenuAc))
+                g.FillRectangle(played, progress.X, progress.Y + 5, progress.Width * fraction, 2);
         }
     }
 
@@ -434,19 +531,27 @@ partial class VapePet
                     if (cover != null) p.mediaArtwork = new Bitmap(cover);
                 p.mediaPlaying = true; p.mediaPosition = TimeSpan.FromSeconds(102); p.mediaDuration = TimeSpan.FromSeconds(250);
 
-                using (Bitmap bmp = new Bitmap(700, 470, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                using (Bitmap bmp = new Bitmap(700, 520, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     using (LinearGradientBrush bg = new LinearGradientBrush(new Rectangle(0,0,bmp.Width,bmp.Height), Color.FromArgb(20,25,36), Color.FromArgb(10,14,22), 90f)) g.FillRectangle(bg,0,0,bmp.Width,bmp.Height);
 
-                    Action<int,int,int,int,Action<Graphics,Rectangle>> drawAt = delegate(int x,int y,int w,int h,Action<Graphics,Rectangle> draw) {
-                        GraphicsState st = g.Save(); g.TranslateTransform(x,y); draw(g,new Rectangle(0,0,w,h)); g.Restore(st);
-                    };
-                    drawAt(20,20,320,150,p.DrawWeatherFloat);
-                    drawAt(20,190,320,205,p.DrawInfoFloat);
-                    drawAt(380,20,280,220,p.DrawQuickFloat);
-                    drawAt(380,260,280,150,p.DrawMusicFloat);
+                    void DrawAt(string id, int x, int y, int width, int height, Action<Graphics, Rectangle> paint, bool pinned = false)
+                    {
+                        Size size = new Size(width, height);
+                        using var widget = new FloatingWidget(p, id, size, size, Point.Empty, paint, () => { });
+                        if (pinned) p.pinnedWidgets.Add(id); else p.pinnedWidgets.Remove(id);
+                        GraphicsState state = g.Save();
+                        g.TranslateTransform(x, y);
+                        widget.PaintWidget(g);
+                        g.Restore(state);
+                    }
+                    DrawAt("weather", 20, 20, 205, 112, p.DrawWeatherFloat);
+                    DrawAt("info", 20, 155, 175, p.InfoHeight(), p.DrawInfoFloat, pinned: true);
+                    DrawAt("info", 20, 300, 300, p.InfoHeight(), p.DrawInfoFloat);
+                    DrawAt("quick", 380, 20, 280, 158, p.DrawQuickFloat);
+                    DrawAt("music", 380, 260, 200, 66, p.DrawMusicFloat);
 
                     string dir = Path.GetDirectoryName(path); if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
@@ -465,27 +570,18 @@ partial class VapePet
     class FloatingWidget : Form
     {
         readonly VapePet p; readonly string id; readonly Action<Graphics, Rectangle> draw; readonly Action hide; readonly Size baseSize;
-        bool dragging, moved, resizing; Point downMouse, downWindow, downClient; Size downSize;
-        [Flags] enum Edge { None = 0, Left = 1, Right = 2, Top = 4, Bottom = 8 }
+        bool dragging, moved, resizing, movingPinnedRow; Point downMouse, downWindow, downClient; Size downSize; Point rowAtMouseDown;
+        enum Edge { None, Left, Right }
         Edge resizeEdge;
 
         Edge EdgeAt(Point point)
         {
-            if (CloseBounds.Contains(LogicalPoint(point))) return Edge.None;
+            if (Pinned || IsControl(point)) return Edge.None;
             int margin = Math.Max(8, DeviceDpi / 10);
             Edge horizontal = point.X < margin ? Edge.Left : point.X >= Width - margin ? Edge.Right : Edge.None;
-            Edge vertical = point.Y < margin ? Edge.Top : point.Y >= Height - margin ? Edge.Bottom : Edge.None;
-            return horizontal | vertical;
+            return InRow && horizontal == Edge.Left ? Edge.None : horizontal;
         }
 
-        static Cursor EdgeCursor(Edge edge) => edge switch
-        {
-            Edge.Left or Edge.Right => Cursors.SizeWE,
-            Edge.Top or Edge.Bottom => Cursors.SizeNS,
-            (Edge.Left | Edge.Top) or (Edge.Right | Edge.Bottom) => Cursors.SizeNWSE,
-            (Edge.Left | Edge.Bottom) or (Edge.Right | Edge.Top) => Cursors.SizeNESW,
-            _ => Cursors.Default
-        };
         public Action<Point, Size?> LayoutChanged;
 
         public FloatingWidget(VapePet owner, string widgetId, Size designSize, Size actualSize, Point pos, Action<Graphics, Rectangle> painter, Action hideAction)
@@ -493,11 +589,11 @@ partial class VapePet
             p = owner; id = widgetId; draw = painter; hide = hideAction; baseSize = designSize;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
             StartPosition = FormStartPosition.Manual;
-            MinimumSize = new Size((int)(designSize.Width * 0.70f), (int)(designSize.Height * 0.70f));
-            MaximumSize = new Size((int)(designSize.Width * 1.75f), (int)(designSize.Height * 1.75f));
-            Size = actualSize;
+            MinimumSize = new Size(id == "info" ? 175 : id == "weather" ? 205 : designSize.Width, 0);
+            MaximumSize = new Size((int)(designSize.Width * 1.75f), int.MaxValue);
+            Size = new Size(Math.Clamp(actualSize.Width, MinimumSize.Width, MaximumSize.Width), designSize.Height);
             Location = ClampToScreens(pos, Size);
-            Owner = owner;
+            // Owned windows are always kept above their owner by Windows.
             BackColor = Color.FromArgb(15, 20, 31);
             UpdateShape();
         }
@@ -506,57 +602,93 @@ partial class VapePet
         {
             get { CreateParams cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } // native drop shadow
         }
-        Size ScaledSize(float scale)
+        bool InRow => p.HasWidgetRow;
+        bool Pinned => InRow ? p.widgetRowPinned : p.pinnedWidgets.Contains(id);
+        bool ShowPin => !InRow || p.IsRowLeader(this);
+
+        void TogglePin()
         {
-            scale = Math.Clamp(scale, 0.70f, 1.75f);
-            return new Size((int)Math.Round(baseSize.Width * scale), (int)Math.Round(baseSize.Height * scale));
+            if (InRow) p.widgetRowPinned = !p.widgetRowPinned;
+            else if (!p.pinnedWidgets.Remove(id)) p.pinnedWidgets.Add(id);
+            p.SaveSettings();
+            Invalidate();
+        }
+
+        public void RefreshContent()
+        {
+            if (id == "info" && !resizing && !dragging)
+            {
+                int height = p.InfoHeight();
+                if (Height != height) { Height = height; KeepOnScreen(); }
+            }
+            Invalidate();
         }
 
         public void KeepOnScreen()
         {
-            if (!dragging && !resizing) Location = ClampToScreens(Location, Size);
+            if (!InRow && !dragging && !resizing) Location = ClampToScreens(Location, Size);
         }
 
         void UpdateShape()
         {
-            using (GraphicsPath shape = RoundRect(0, 0, Width, Height, 15f * Width / baseSize.Width))
+            using (GraphicsPath shape = RoundRect(0, 0, Width, Height, 15f))
                 Region = new Region(shape);
         }
 
-        void SetWidgetScale(float scale)
+        void SetWidgetWidth(float scale)
         {
-            Size = ScaledSize(scale);
+            if (Pinned) return;
+            Width = Math.Clamp((int)Math.Round(baseSize.Width * scale), MinimumSize.Width, MaximumSize.Width);
             KeepOnScreen();
             LayoutChanged?.Invoke(Location, Size);
         }
 
-        Point LogicalPoint(Point point) => new Point(point.X * baseSize.Width / Width, point.Y * baseSize.Height / Height);
-        Rectangle CloseBounds => new Rectangle(baseSize.Width - 29, 5, 24, 24);
+        Rectangle CloseBounds => new Rectangle(ClientSize.Width - 28, 6, 22, 23);
+        Rectangle PinBounds => new Rectangle(ClientSize.Width - 54, 6, 22, 23);
+        Rectangle RowGripBounds => new Rectangle(1, 9, 10, ClientSize.Height - 18);
+        bool IsControl(Point point) => CloseBounds.Contains(point) || (ShowPin && PinBounds.Contains(point))
+            || (id == "info" && InfoExpand(ClientSize.Width).Contains(point));
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            GraphicsState st = e.Graphics.Save();
-            float sx = Width / (float)baseSize.Width, sy = Height / (float)baseSize.Height;
-            e.Graphics.ScaleTransform(sx, sy);
-            draw(e.Graphics, new Rectangle(0, 0, baseSize.Width, baseSize.Height));
+            PaintWidget(e.Graphics);
+        }
+
+        public void PaintWidget(Graphics g)
+        {
+            draw(g, ClientRectangle);
+            if (ShowPin) DrawPin(g);
+            if (InRow && Pinned)
+            {
+                using var grip = new SolidBrush(Color.FromArgb(190, 166, 198, 218));
+                for (int i = -1; i <= 1; i++) g.FillEllipse(grip, 4, ClientSize.Height / 2 + i * 5, 3, 3);
+            }
             Rectangle close = CloseBounds;
             using (SolidBrush closeBg = new SolidBrush(Color.FromArgb(145, 15, 20, 31)))
-                e.Graphics.FillEllipse(closeBg, close);
+                g.FillEllipse(closeBg, close);
             using (Pen closePen = new Pen(Color.FromArgb(225, 240, 244, 250), 1.7f))
             {
                 closePen.StartCap = closePen.EndCap = LineCap.Round;
-                e.Graphics.DrawLine(closePen, close.Left + 7, close.Top + 7, close.Right - 7, close.Bottom - 7);
-                e.Graphics.DrawLine(closePen, close.Right - 7, close.Top + 7, close.Left + 7, close.Bottom - 7);
-            }
-            e.Graphics.Restore(st);
-            // resize grip
-            using (Pen gp = new Pen(Color.FromArgb(105, 160, 174, 194), 1f))
-            {
-                gp.StartCap = gp.EndCap = LineCap.Round;
-                for (int i = 0; i < 3; i++) e.Graphics.DrawLine(gp, Width - 6 - i * 4, Height - 3, Width - 3, Height - 6 - i * 4);
+                g.DrawLine(closePen, close.Left + 7, close.Top + 7, close.Right - 7, close.Bottom - 7);
+                g.DrawLine(closePen, close.Right - 7, close.Top + 7, close.Left + 7, close.Bottom - 7);
             }
         }
+        void DrawPin(Graphics g)
+        {
+            Rectangle pin = PinBounds;
+            using (Brush bg = new SolidBrush(Pinned ? Color.FromArgb(90, 76, 205, 218) : Color.FromArgb(145, 15, 20, 31)))
+                g.FillEllipse(bg, pin);
+            using (Pen pinPen = new Pen(Pinned ? Color.FromArgb(147, 241, 247) : Color.WhiteSmoke, 1.5f))
+            {
+                int x = pin.Left + 11, y = pin.Top + 6;
+                g.DrawLines(pinPen, new[] { new Point(x - 4, y), new Point(x + 4, y),
+                    new Point(x + 2, y + 4), new Point(x + 4, y + 8), new Point(x - 4, y + 8),
+                    new Point(x - 2, y + 4), new Point(x - 4, y) });
+                g.DrawLine(pinPen, x, y + 8, x, y + 13);
+            }
+        }
+
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
@@ -569,25 +701,37 @@ partial class VapePet
             if (e.Button == MouseButtons.Right)
             {
                 ContextMenuStrip m = new ContextMenuStrip();
-                ToolStripMenuItem sm = new ToolStripMenuItem("Размер");
-                sm.DropDownItems.Add("80%", null, delegate { SetWidgetScale(0.80f); });
-                sm.DropDownItems.Add("100%", null, delegate { SetWidgetScale(1.00f); });
-                sm.DropDownItems.Add("125%", null, delegate { SetWidgetScale(1.25f); });
-                sm.DropDownItems.Add("150%", null, delegate { SetWidgetScale(1.50f); });
+                ToolStripMenuItem sm = new ToolStripMenuItem("Ширина") { Enabled = !Pinned };
+                m.Items.Add(InRow ? "Разъединить виджеты" : "Собрать виджеты в линию",
+                    null, delegate { p.ToggleWidgetRow(this); });
+                m.Items.Add(new ToolStripMenuItem("Расположить в колонку", null,
+                    delegate { p.SetWidgetRowDirection(this, true); }) { Checked = InRow && p.widgetRowVertical });
+                m.Items.Add(new ToolStripMenuItem("Расположить в ряд", null,
+                    delegate { p.SetWidgetRowDirection(this, false); }) { Checked = InRow && !p.widgetRowVertical });
+                m.Items.Add(InRow ? (Pinned ? "Открепить линию" : "Закрепить линию") :
+                    (Pinned ? "Открепить" : "Закрепить"), null, delegate { TogglePin(); });
+                if (id == "info" || id == "weather") sm.DropDownItems.Add("Узкий", null, delegate { SetWidgetWidth(0.70f); });
+                sm.DropDownItems.Add("100%", null, delegate { SetWidgetWidth(1.00f); });
+                sm.DropDownItems.Add("125%", null, delegate { SetWidgetWidth(1.25f); });
+                sm.DropDownItems.Add("150%", null, delegate { SetWidgetWidth(1.50f); });
                 m.Items.Add(sm);
-                m.Items.Add("Сбросить размер", null, delegate { SetWidgetScale(1.00f); });
+                m.Items.Add("Сбросить ширину", null, delegate { SetWidgetWidth(1.00f); }).Enabled = !Pinned;
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add("Скрыть виджет", null, delegate { hide(); p.SyncFloatingVisibility(); });
-                m.Closed += delegate { m.Dispose(); };
+                m.Closed += delegate { BeginInvoke((Action)m.Dispose); };
                 m.Show(Cursor.Position); return;
             }
             if (e.Button != MouseButtons.Left) return;
+            if (ShowPin && PinBounds.Contains(e.Location)) { TogglePin(); return; }
+            movingPinnedRow = InRow && Pinned && RowGripBounds.Contains(e.Location);
             resizeEdge = EdgeAt(e.Location);
             if (resizeEdge != Edge.None)
             {
                 resizing = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downSize = Size; Capture = true; return;
             }
-            dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location; Capture = true;
+            dragging = true; moved = false; downMouse = Cursor.Position; downWindow = Location; downClient = e.Location;
+            if (InRow) rowAtMouseDown = p.widgetRowDisplayPosition;
+            Capture = true;
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -595,19 +739,32 @@ partial class VapePet
             if (resizing)
             {
                 Point cur0 = Cursor.Position;
-                int dx = cur0.X - downMouse.X, dy = cur0.Y - downMouse.Y;
-                bool left = resizeEdge.HasFlag(Edge.Left), top = resizeEdge.HasFlag(Edge.Top);
-                int width = Math.Clamp(downSize.Width + (left ? -dx : resizeEdge.HasFlag(Edge.Right) ? dx : 0), MinimumSize.Width, MaximumSize.Width);
-                int height = Math.Clamp(downSize.Height + (top ? -dy : resizeEdge.HasFlag(Edge.Bottom) ? dy : 0), MinimumSize.Height, MaximumSize.Height);
-                SetBounds(downWindow.X + (left ? downSize.Width - width : 0),
-                    downWindow.Y + (top ? downSize.Height - height : 0), width, height);
+                int dx = cur0.X - downMouse.X;
+                bool left = resizeEdge == Edge.Left;
+                int width = Math.Clamp(downSize.Width + (left ? -dx : dx), MinimumSize.Width, MaximumSize.Width);
+                SetBounds(downWindow.X + (left ? downSize.Width - width : 0), downWindow.Y, width, Height);
+                p.PositionWidgetRow();
                 return;
             }
-            bool overClose = CloseBounds.Contains(LogicalPoint(e.Location));
-            if (!dragging) { Cursor = overClose ? Cursors.Hand : EdgeCursor(EdgeAt(e.Location)); return; }
+            bool overClose = IsControl(e.Location);
+            if (!dragging)
+            {
+                Cursor = InRow && Pinned && RowGripBounds.Contains(e.Location) ? Cursors.SizeAll :
+                    overClose ? Cursors.Hand : (EdgeAt(e.Location) == Edge.None ? Cursors.Default : Cursors.SizeWE);
+                return;
+            }
             Point cur = Cursor.Position;
             if (Math.Abs(cur.X - downMouse.X) > 3 || Math.Abs(cur.Y - downMouse.Y) > 3) moved = true;
-            if (moved) Location = new Point(downWindow.X + cur.X - downMouse.X, downWindow.Y + cur.Y - downMouse.Y);
+            if (moved && !IsControl(downClient))
+            {
+                int dx = cur.X - downMouse.X, dy = cur.Y - downMouse.Y;
+                if (InRow && (!Pinned || movingPinnedRow))
+                {
+                    p.widgetRowPosition = new Point(rowAtMouseDown.X + dx, rowAtMouseDown.Y + dy);
+                    p.PositionWidgetRow();
+                }
+                else if (!Pinned) Location = new Point(downWindow.X + dx, downWindow.Y + dy);
+            }
         }
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
@@ -635,21 +792,21 @@ partial class VapePet
             }
             if (!allowClick || !ClientRectangle.Contains(release)) return;
 
-            Point logical = LogicalPoint(downClient);
+            Point logical = downClient;
             if (CloseBounds.Contains(logical))
             {
                 hide();
                 p.SyncFloatingVisibility();
             }
             else if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
-            else if (id == "quick") p.QuickActionClick(logical);
-            else if (id == "music") p.MusicWidgetClick(logical);
+            else if (id == "quick") p.QuickActionClick(logical, ClientSize.Width);
+            else if (id == "music") p.MusicWidgetClick(logical, ClientSize.Width);
             else if (id == "info")
             {
-                if (InfoExpand.Contains(logical)) { p.BigOpen(); return; }
+                if (InfoExpand(ClientSize.Width).Contains(logical)) { p.BigOpen(); return; }
                 List<PRow> rows = p.PanelRows();
                 for (int i = 0; i < Math.Min(5, rows.Count); i++)
-                    if (InfoRowBounds(i).Contains(logical)) { rows[i].Click?.Invoke(); return; }
+                    if (InfoRowBounds(i, ClientSize.Width).Contains(logical)) { rows[i].Click?.Invoke(); return; }
             }
         }
 
