@@ -141,7 +141,6 @@ partial class VapePet
         if (doorOpen > 0) doorOpen--;
         if (shakeT > 0) shakeT--;
         if (wxPeekT > 0) wxPeekT--;
-        if (houstonPending) { houstonPending = false; Say("Хьюстон, у нас проблемы... нет интернета", me.X, CatTop(me) - U(1), 'U'); }
     }
 
     // Short acceleration ramp and distance-aware braking, in legacy simulation units.

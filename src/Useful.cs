@@ -572,40 +572,44 @@ partial class VapePet
     int netFails, netSlow, netCheckT; bool netDown; DateTime netDownSince; bool netSlowSaid;
     DateTime netBytesAt = DateTime.MinValue; float netRx, netTx;
 
-    void NetCheckAsync()
+    async void NetCheckAsync()
     {
         if (netChecking) return;
         netChecking = true;
-        ThreadPool.QueueUserWorkItem(delegate
+        try
         {
-            bool ok = false; int ms = -1;
-            foreach (string url in new string[] { "http://www.msftconnecttest.com/connecttest.txt", "https://www.google.com/generate_204", "https://ya.ru/" })
+            var probes = new List<System.Threading.Tasks.Task<ProbeResult>>
             {
-                try
+                ProbeHttp("https://www.google.com/generate_204", 3000, false),
+                ProbeHttp("https://www.cloudflare.com/cdn-cgi/trace", 3000, false),
+                ProbeHttp("https://ya.ru/", 3000, false)
+            };
+            while (probes.Count != 0)
+            {
+                var completed = await System.Threading.Tasks.Task.WhenAny(probes);
+                probes.Remove(completed);
+                var result = await completed;
+                if (result.Status.HasValue)
                 {
-                    System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-                    HttpWebRequest rq = (HttpWebRequest)WebRequest.Create(url);
-                    rq.Method = "HEAD"; rq.Timeout = 5000; rq.ReadWriteTimeout = 5000; rq.AllowAutoRedirect = false; rq.UserAgent = "VapePet/1.0";
-                    rq.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
-                    using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse()) { }
-                    ms = (int)sw.ElapsedMilliseconds; ok = true; break;
+                    if (netWatch && !IsDisposed) ApplyConnectivity(result.Milliseconds);
+                    return;
                 }
-                catch (WebException wex)
-                {
-                    if (wex.Response != null) { ok = true; ms = 999; try { wex.Response.Close(); } catch { } break; }   // сервер ответил ошибкой — сеть есть
-                }
-                catch { }
             }
-            netLastOk = ok; netLastMs = ms; netChecking = false;
-        });
+            if (netWatch && !IsDisposed) ApplyConnectivity(null);
+        }
+        finally { netChecking = false; }
     }
 
     void NetStep()
     {
-        if (!netWatch) return;
-        if (++netCheckT % (30 * 10) == 20) NetCheckAsync();          // раз в 10 секунд
-        if (netCheckT % (30 * 10) != 20 + 30 * 7) return;            // результат смотрим через 7 с
+        if (netWatch && ++netCheckT % (30 * 10) == 20) NetCheckAsync();
+    }
+
+    void ApplyConnectivity(int? milliseconds)
+    {
+        netLastOk = milliseconds.HasValue;
+        netLastMs = milliseconds ?? -1;
+        netChecked = true;
         if (!netLastOk)
         {
             netFails++;
@@ -613,7 +617,7 @@ partial class VapePet
             {
                 netDown = true; netDownSince = DateTime.Now.AddSeconds(-10);
                 CatAttention(); me.SweatT = 60;
-                Say(new string[] { "Интернета нет!", "Интернет пропал!", "Сеть отвалилась!" }[rnd.Next(3)], me.X, CatTop(me) - U(1), 'R');
+                Say("Интернета нет!", me.X, CatTop(me) - U(1), 'R');
                 try { System.Media.SystemSounds.Hand.Play(); } catch { }
             }
             else if (netDown && netFails % 18 == 0) Say("Интернета всё ещё нет…", me.X, CatTop(me) - U(1), 'R');

@@ -390,7 +390,7 @@ partial class VapePet
         if (wxShowItem != null) wxShowItem.Checked = wxShow;
     }
 
-    int wxPeekT; volatile bool houstonPending;
+    int wxPeekT;
     bool WxVisible { get { return wxShow && ((mode == 0 && pendingMode < 0) || (pendingMode == 0) || wxPeekT > 0); } }
     bool WxActive { get { return petOptions.WeatherReactions && (forcedWeather != null || wxShow) && wxOk; } }
     bool IsSnow { get { int c = wxCode; return WxActive && ((c >= 71 && c <= 77) || c == 85 || c == 86); } }
