@@ -1,17 +1,12 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
-using System.Net.Http;
-using System.Threading;
 using System.Threading.Tasks;
 
 partial class VapePet
 {
-    static readonly HttpClient probeClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-    {
-        Timeout = Timeout.InfiniteTimeSpan
-    };
     static readonly object probeLogLock = new();
     readonly record struct ProbeResult(HttpStatusCode? Status, string Body, int Milliseconds);
 
@@ -23,19 +18,36 @@ partial class VapePet
         bool vpn = vpnName != null;
         try
         {
-            using var cancellation = new CancellationTokenSource(timeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-            using var response = await probeClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation.Token).ConfigureAwait(false);
-            status = response.StatusCode;
-            if (!readBody) return new ProbeResult(status, null, (int)watch.ElapsedMilliseconds);
-            response.EnsureSuccessStatusCode();
-            string body = await response.Content.ReadAsStringAsync(cancellation.Token).ConfigureAwait(false);
+            // The Windows curl transport has working TLS through the local VPN.
+            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "curl.exe"))
+            {
+                UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            foreach (string argument in new[] { "-q", "-sS", "--max-time", (timeout / 1000d).ToString(CultureInfo.InvariantCulture),
+                "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                "-w", "\n%{http_code}" })
+                start.ArgumentList.Add(argument);
+            if (!readBody) { start.ArgumentList.Add("-o"); start.ArgumentList.Add("NUL"); }
+            start.ArgumentList.Add(url);
+            using var process = Process.Start(start);
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            string output = await stdout.ConfigureAwait(false);
+            error = (await stderr.ConfigureAwait(false)).Trim();
+            int separator = output.LastIndexOf('\n');
+            if (separator >= 0 && int.TryParse(output.AsSpan(separator + 1).Trim(), out int code) && code >= 100 && code <= 599)
+                status = (HttpStatusCode)code;
+            if (!readBody && status.HasValue)
+                return new ProbeResult(status, null, (int)watch.ElapsedMilliseconds);
+            if (process.ExitCode != 0 || !status.HasValue || (int)status < 200 || (int)status >= 300)
+                return new ProbeResult(null, null, (int)watch.ElapsedMilliseconds);
+            string body = output[..separator];
             validate?.Invoke(body);
             return new ProbeResult(status, body, (int)watch.ElapsedMilliseconds);
         }
-        catch (OperationCanceledException ex) { error = $"timeout {timeout} ms: {ex.Message}"; }
-        catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; }
+        catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}; {ex.GetBaseException().Message}"; }
         finally
         {
             string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_network.log");
