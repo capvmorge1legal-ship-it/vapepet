@@ -238,7 +238,16 @@ partial class VapePet
             DrawPoolFront(g);
         }
 
+        GraphicsState weatherGround = g.Save();
+        foreach (var widget in VisibleWidgets())
+        {
+            var area = widget.Bounds;
+            area.Offset(-Left, -Top);
+            area.Inflate(2, 2);
+            g.ExcludeClip(area);
+        }
         DrawWeatherGround(g);
+        g.Restore(weatherGround);
         DrawPickups(g);
         foreach (Particle p in parts)
         {

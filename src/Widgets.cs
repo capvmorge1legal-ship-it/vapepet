@@ -406,12 +406,12 @@ partial class VapePet
 
     }
 
-    const int MusicCardHeight = 82;
+    const int MusicCardHeight = 66;
 
-    static Rectangle MusicPrevious(int width) => new Rectangle(width / 2 - 49, 39, 28, 27);
-    static Rectangle MusicTransport(int width) => new Rectangle(width / 2 - 15, 37, 30, 30);
-    static Rectangle MusicNext(int width) => new Rectangle(width / 2 + 21, 39, 28, 27);
-    static Rectangle MusicProgress(int width) => new Rectangle(17, 69, width - 34, 10);
+    static Rectangle MusicPrevious(int width) => new Rectangle(46, 38, 22, 22);
+    static Rectangle MusicTransport(int width) => new Rectangle(71, 37, 24, 24);
+    static Rectangle MusicNext(int width) => new Rectangle(98, 38, 22, 22);
+    static Rectangle MusicProgress(int width) => new Rectangle(127, 44, width - 139, 10);
 
     void MusicWidgetClick(Point point, int width)
     {
@@ -611,7 +611,7 @@ partial class VapePet
         }
         public void ApplySharedWidth() { ApplyCardSize(); KeepOnScreen(); PresentCard(); }
 
-        void ApplyCardSize() => ClientSize = new Size((int)Math.Round((logicalWidth + 2 * WidgetPadding) * scale),
+        void ApplyCardSize() => Size = new Size((int)Math.Round((logicalWidth + 2 * WidgetPadding) * scale),
             (int)Math.Round((logicalHeight + 2 * WidgetPadding) * scale));
 
         protected override void OnHandleCreated(EventArgs e)
@@ -673,7 +673,7 @@ partial class VapePet
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
         protected override void OnPaint(PaintEventArgs e) => PresentCard();
-        protected override void OnShown(EventArgs e) { base.OnShown(e); PresentCard(); }
+        protected override void OnShown(EventArgs e) { base.OnShown(e); ApplyCardSize(); PresentCard(); }
 
         public void PaintWidget(Graphics g)
         {

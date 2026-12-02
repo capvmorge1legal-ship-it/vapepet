@@ -41,14 +41,14 @@ static class Program
                 foreach (string method in new[]{"MusicPrevious", "MusicTransport", "MusicNext", "MusicProgress"})
                 {
                     var r = (Rectangle)typeof(VapePet).GetMethod(method, Members).Invoke(null, new object[]{logicalWidth});
-                    Check(new Rectangle(4,4,logicalWidth-8,78).Contains(r), method + ": clips card");
+                    Check(new Rectangle(4,4,logicalWidth-8,58).Contains(r), method + ": clips card");
                     Check(!last.IntersectsWith(r), method + ": overlaps controls");
                     last = r;
                 }
             }
         }
         var controlType = typeof(VapePet).GetNestedType("FloatingWidget", BindingFlags.NonPublic);
-        var samples = new[]{("weather", "DrawWeatherFloat", 112), ("info", "DrawInfoFloat", 131), ("music", "DrawMusicFloat", before ? 66 : 82)};
+        var samples = new[]{("weather", "DrawWeatherFloat", 112), ("info", "DrawInfoFloat", 131), ("music", "DrawMusicFloat", 66)};
         foreach (float scale in new[]{1f, 1.25f, 1.5f})
         {
             int padding = before ? 0 : 8;
