@@ -665,7 +665,9 @@ partial class VapePet
             GraphicsState s = g.Save();
             using (GraphicsPath p = NEll(bx, by, bw, bh)) g.SetClip(p, CombineMode.Intersect);
             g.ScaleTransform(1f / NK, 1f / NK);
-            g.TranslateTransform((bx + bw / 2) * NK, -8.6f); g.ScaleTransform(1.42f, 1.22f); g.TranslateTransform(0, 8.6f);
+            g.TranslateTransform((bx + bw / 2) * NK, (by + bh / 2) * NK);
+            g.ScaleTransform(bw * NK / 7.8f, bh * NK / 8.8f);
+            g.TranslateTransform(0, 8.6f);
             DrawOutfitTorso(g, c, new RectangleF(-3.9f, -13.0f, 7.8f, 8.8f));
             g.Restore(s);
             g.DrawEllipse(pen, bx, by, bw, bh);
@@ -685,12 +687,15 @@ partial class VapePet
     {
         GraphicsState s = g.Save();
         g.ScaleTransform(1f / NK, 1f / NK);
-        g.TranslateTransform(hx * NK, -17f); g.ScaleTransform(1.16f, 1.12f); g.TranslateTransform(-1.1f, 17f);
         {
             int hatSave = c.Hat; Color hatCSave = c.HatC;
             if (IsFreezing && c.Hat == 0 && c.Outfit != 10 && c.Outfit != 11) { c.Hat = 2; Color[] hc = { Color.FromArgb(220, 60, 70), Color.FromArgb(60, 120, 220), Color.FromArgb(250, 190, 60), Color.FromArgb(70, 170, 110), Color.FromArgb(170, 100, 220) }; c.HatC = hc[Math.Abs(c.Id) % hc.Length]; }
+            GraphicsState hatTransform = g.Save();
+            g.TranslateTransform(hx * NK, -21.4f); g.ScaleTransform(1.28f, 1.05f); g.TranslateTransform(-0.9f, 21.4f);
             DrawHat(g, c);
+            g.Restore(hatTransform);
             c.Hat = hatSave; c.HatC = hatCSave;
+            g.TranslateTransform(hx * NK, -17f); g.ScaleTransform(1.16f, 1.12f); g.TranslateTransform(-1.1f, 17f);
             if (c == me && mode == 0 && pendingMode < 0 && WxActive && wxIsDay &&
                 wxCode == 0 && wxTemp > petOptions.Cool && wxTemp <= petOptions.Hot && !c.Lying && curView != 2)
             {
@@ -945,8 +950,28 @@ partial class VapePet
                         using (SolidBrush b = new SolidBrush(c2)) { g.FillRectangle(b, 1.6f, -13f, 0.45f, 9f); g.FillRectangle(b, 2.4f, -13f, 0.45f, 9f); }
                     if (o == 1) // карман худи
                         using (GraphicsPath pk = RoundRect(-1.0f, -8.4f, 4.6f, 2.6f, 0.8f)) { using (SolidBrush b = new SolidBrush(Dark(c1, 0.88f))) g.FillPath(b, pk); g.DrawPath(op, pk); }
-                    if (o == 9) // кожанка: молния
-                        using (Pen zp = new Pen(Color.FromArgb(200, 200, 210), 0.25f)) g.DrawLine(zp, 2.2f, -12.6f, 2.0f, -4.6f);
+                    if (o == 9) // кожанка: воротник, молния, карманы и швы
+                    {
+                        float z = curView == 1 ? 1.5f : 0f;
+                        using (SolidBrush lapel = new SolidBrush(Light(c1, 0.22f)))
+                        using (Pen stitch = new Pen(Dark(c1, 0.55f), 0.18f))
+                        using (Pen zip = new Pen(Color.FromArgb(205, 210, 218), 0.23f))
+                        {
+                            if (curView != 2)
+                            {
+                                PointF[] left = { P(z - 3.2f, -12.8f), P(z - 0.3f, -12.8f), P(z - 0.7f, -9.1f), P(z - 2.5f, -11.2f) };
+                                PointF[] right = { P(z + 0.3f, -12.8f), P(z + 3.2f, -12.8f), P(z + 2.5f, -11.2f), P(z + 0.7f, -9.1f) };
+                                g.FillPolygon(lapel, left); g.DrawPolygon(stitch, left);
+                                g.FillPolygon(lapel, right); g.DrawPolygon(stitch, right);
+                                g.DrawLine(zip, z, -12.6f, z, -4.8f);
+                                g.DrawLine(zip, z - 2.9f, -7.3f, z - 1.3f, -6.5f);
+                                g.DrawLine(zip, z + 1.3f, -6.5f, z + 2.9f, -7.3f);
+                                using (SolidBrush pull = new SolidBrush(c2)) g.FillRectangle(pull, z - 0.22f, -9.7f, 0.44f, 0.7f);
+                            }
+                            else { g.DrawLine(stitch, 0, -12.5f, 0, -4.8f); g.DrawArc(stitch, -3.4f, -13.1f, 6.8f, 4f, 0, 180); }
+                            g.DrawLine(stitch, -3.6f, -5.3f, 3.6f, -5.3f);
+                        }
+                    }
                     if (o == 3) // пиджак: рубашка и галстук
                     {
                         using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, new PointF[] { P(0.6f, -13f), P(4.2f, -13f), P(2.6f, -8.6f) });
