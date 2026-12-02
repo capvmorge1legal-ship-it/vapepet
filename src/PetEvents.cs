@@ -90,7 +90,12 @@ partial class VapePet
         }
         if (petPoseTime > 0)
         {
-            if (petPose == "flip") g.RotateTransform((30 - petPoseTime) * 12);
+            if (petPose == "flip")
+            {
+                g.TranslateTransform(0, -13);
+                g.RotateTransform((30 - petPoseTime) * 12);
+                g.TranslateTransform(0, 13);
+            }
             else if (petPose == "stretch") g.ScaleTransform(0.94f, 1f + .18f * (float)Math.Sin(petPoseTime * Math.PI / 35));
             else if (petPose == "fan") g.RotateTransform((float)Math.Sin(tick * .44) * 7);
             else if (petPose == "tired") g.RotateTransform(20 * (float)Math.Sin(petPoseTime * Math.PI / 65));

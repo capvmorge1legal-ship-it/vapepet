@@ -678,12 +678,7 @@ partial class VapePet
                 g.FillEllipse(lens, 1.6f, -20.3f, 3.8f, 2.8f);
                 g.DrawLine(bridge, .3f, -19.2f, 1.8f, -19.2f);
             }
-            if (c == me && musicT > 0)
-            {
-                using (Pen hp = new Pen(Color.FromArgb(40, 40, 48), 0.8f)) g.DrawArc(hp, -4.6f, -26.0f, 11.0f, 11.0f, 195, 150);
-                using (GraphicsPath p = RoundRect(-5.6f, -20.2f, 2.2f, 3.8f, 0.9f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 60, 70))) g.FillPath(b, p);
-                using (GraphicsPath p = RoundRect(5.4f, -20.4f, 2.2f, 3.8f, 0.9f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 60, 70))) g.FillPath(b, p);
-            }
+            DrawPetHeadphones(g, c);
 
         }
         g.Restore(s);
@@ -834,7 +829,6 @@ partial class VapePet
             }
         }
         g.Restore(ks);
-        DrawPetHeadphones(g, c);
         if (umb) { g.TranslateTransform(0, -bob * NK); DrawUmbrella(g, c); }
         g.Restore(st);
 

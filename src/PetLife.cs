@@ -126,12 +126,13 @@ partial class VapePet
 
     void DrawPetHeadphones(Graphics g, Cat cat)
     {
-        if (cat != me || !HasMusicSession || !mediaPlaying || mode != 0 || cat.Lying || dragging) return;
-        using var band = new Pen(Color.FromArgb(95, 78, 118), .9f);
-        using var pad = new SolidBrush(Color.FromArgb(118, 104, 151));
-        g.DrawArc(band, -6.9f, -23.6f, 13.8f, 12f, 188, 165);
-        g.FillEllipse(pad, -7.5f,-18.5f,3.2f,5.3f);
-        g.FillEllipse(pad, 4.3f,-18.5f,3.2f,5.3f);
+        if (cat != me || mode != 0 || pendingMode >= 0 || cat.Lying || dragging ||
+            (musicT <= 0 && (!HasMusicSession || !mediaPlaying))) return;
+        using var band = new Pen(Color.FromArgb(76, 57, 57), .75f);
+        using var pad = new SolidBrush(Color.FromArgb(127, 91, 83));
+        g.DrawArc(band, -5.8f, -24.9f, 12.4f, 10.2f, 185, 170);
+        if (curView != 1) g.FillEllipse(pad, -6.35f, -20.25f, 1.8f, 3.2f);
+        g.FillEllipse(pad, 5.7f, -20.25f, 1.8f, 3.2f);
     }
 
     long nextPetReminder;
