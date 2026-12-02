@@ -116,7 +116,7 @@ partial class VapePet
         if (infoFloat == null || infoFloat.IsDisposed)
             infoFloat = NewWidget("info", new Size(240, InfoHeight()), infoWidgetPos, infoWidgetSize, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
         if (musicFloat == null || musicFloat.IsDisposed)
-            musicFloat = NewWidget("music", new Size(200, 66), musicWidgetPos, musicWidgetSize.Height == 66 ? musicWidgetSize : Size.Empty, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
+            musicFloat = NewWidget("music", new Size(200, MusicCardHeight), musicWidgetPos, Size.Empty, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
         if (quickFloat == null || quickFloat.IsDisposed)
             quickFloat = NewWidget("quick", new Size(280, 158), quickWidgetPos, quickWidgetSize, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
         SyncFloatingVisibility();
@@ -406,26 +406,27 @@ partial class VapePet
 
     }
 
-    static readonly Rectangle MusicPrevious = new Rectangle(48, 38, 22, 21),
-        MusicTransport = new Rectangle(73, 37, 24, 23),
-        MusicNext = new Rectangle(100, 38, 22, 21);
+    const int MusicCardHeight = 82;
 
-    static Rectangle MusicProgress(int width) => new Rectangle(128, 43, width - 137, 12);
+    static Rectangle MusicPrevious(int width) => new Rectangle(width / 2 - 49, 39, 28, 27);
+    static Rectangle MusicTransport(int width) => new Rectangle(width / 2 - 15, 37, 30, 30);
+    static Rectangle MusicNext(int width) => new Rectangle(width / 2 + 21, 39, 28, 27);
+    static Rectangle MusicProgress(int width) => new Rectangle(17, 69, width - 34, 10);
 
     void MusicWidgetClick(Point point, int width)
     {
         if (!HasMusicSession) return;
         Rectangle progress = MusicProgress(width);
-        if (MusicPrevious.Contains(point)) MediaPrev();
-        else if (MusicTransport.Contains(point)) MediaToggle();
-        else if (MusicNext.Contains(point)) MediaNext();
+        if (MusicPrevious(width).Contains(point)) MediaPrev();
+        else if (MusicTransport(width).Contains(point)) MediaToggle();
+        else if (MusicNext(width).Contains(point)) MediaNext();
         else if (progress.Contains(point)) MediaSeek((point.X - progress.X) / (double)progress.Width);
     }
 
     void DrawMusicFloat(Graphics g, Rectangle r)
     {
         DrawWidgetShell(g, r, "", Color.FromArgb(94, 211, 218), divider: false);
-        Rectangle art = new Rectangle(8, 13, 34, 34);
+        Rectangle art = new Rectangle(17, 10, 28, 28);
         using (GraphicsPath shape = RoundRect(art.X, art.Y, art.Width, art.Height, 6))
         {
             GraphicsState state = g.Save();
@@ -439,7 +440,7 @@ partial class VapePet
             {
                 using (Brush fill = new SolidBrush(Color.FromArgb(48, 55, 74))) g.FillPath(fill, shape);
                 using (Font note = new Font("Segoe UI Symbol", 16f, GraphicsUnit.Pixel))
-                    g.DrawString("♫", note, Brushes.WhiteSmoke, 16, 21);
+                    g.DrawString("♫", note, Brushes.WhiteSmoke, 22, 13);
             }
             g.Restore(state);
         }
@@ -457,9 +458,9 @@ partial class VapePet
         }
 
         if (!available) return;
-        DrawMediaButton(g, MusicPrevious, "prev");
-        DrawMediaButton(g, MusicTransport, mediaPlaying ? "pause" : "play");
-        DrawMediaButton(g, MusicNext, "next");
+        DrawMediaButton(g, MusicPrevious(r.Width), "prev");
+        DrawMediaButton(g, MusicTransport(r.Width), mediaPlaying ? "pause" : "play");
+        DrawMediaButton(g, MusicNext(r.Width), "next");
         Rectangle progress = MusicProgress(r.Width);
         using (Brush track = new SolidBrush(Color.FromArgb(68, 82, 104)))
             g.FillRectangle(track, progress.X, progress.Y + 5, progress.Width, 2);
@@ -475,10 +476,10 @@ partial class VapePet
     {
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, r.Height / 2f))
         {
-            using (SolidBrush b = new SolidBrush(kind == "play" || kind == "pause" ? Color.FromArgb(247, 255, 142, 61) : Color.FromArgb(54, 67, 88))) g.FillPath(b, p);
-            using (Pen ep = new Pen(Color.FromArgb(70,255,255,255),1f)) g.DrawPath(ep,p);
+            using (SolidBrush b = new SolidBrush(kind == "play" || kind == "pause" ? Color.FromArgb(223, 144, 88) : Color.FromArgb(59, 49, 50))) g.FillPath(b, p);
+            using (Pen ep = new Pen(Color.FromArgb(80, 246, 202, 166), 1f)) g.DrawPath(ep,p);
         }
-        Color ic = kind == "play" ? Color.White : Color.FromArgb(235,240,247);
+        Color ic = kind is "play" or "pause" ? Color.FromArgb(46, 26, 19) : Color.FromArgb(245, 220, 199);
         using(Pen pen=new Pen(ic,2f))
         using(SolidBrush br=new SolidBrush(ic))
         {
@@ -495,7 +496,7 @@ partial class VapePet
             else if(kind=="prev"||kind=="next")
             {
                 int d=kind=="prev"?-1:1;
-                g.DrawLine(pen,cx-d*6,cy-7,cx-d*6,cy+7);
+                g.DrawLine(pen,cx+d*6,cy-6,cx+d*6,cy+6);
                 PointF[] tri=d<0?
                   new[]{new PointF(cx+5,cy-7),new PointF(cx-4,cy),new PointF(cx+5,cy+7)}:
                   new[]{new PointF(cx-5,cy-7),new PointF(cx+4,cy),new PointF(cx-5,cy+7)};
@@ -539,7 +540,7 @@ partial class VapePet
                     DrawAt("info", 20, 155, 175, p.InfoHeight(), p.DrawInfoFloat, pinned: true);
                     DrawAt("info", 20, 300, 300, p.InfoHeight(), p.DrawInfoFloat);
                     DrawAt("quick", 380, 20, 280, 158, p.DrawQuickFloat);
-                    DrawAt("music", 380, 260, 200, 66, p.DrawMusicFloat);
+                    DrawAt("music", 380, 260, 200, MusicCardHeight, p.DrawMusicFloat);
 
                     string dir = Path.GetDirectoryName(path); if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);

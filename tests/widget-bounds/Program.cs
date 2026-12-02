@@ -31,14 +31,29 @@ static class Program
         Set(pet, "widgetRowPosition", new Point(20, 20));
         Set(pet, "widgetRowPinned", true);
         Set(pet, "panelShow", true);
-        if (!before) Call(pet, "ResizeWidgets", 240);
+        if (!before)
+        {
+            Call(pet, "ResizeWidgets", 205);
+            Set(pet, "musicFromBrowser", true);
+            foreach (int logicalWidth in new[]{205, 240, 420})
+            {
+                Rectangle last = Rectangle.Empty;
+                foreach (string method in new[]{"MusicPrevious", "MusicTransport", "MusicNext", "MusicProgress"})
+                {
+                    var r = (Rectangle)typeof(VapePet).GetMethod(method, Members).Invoke(null, new object[]{logicalWidth});
+                    Check(new Rectangle(4,4,logicalWidth-8,78).Contains(r), method + ": clips card");
+                    Check(!last.IntersectsWith(r), method + ": overlaps controls");
+                    last = r;
+                }
+            }
+        }
         var controlType = typeof(VapePet).GetNestedType("FloatingWidget", BindingFlags.NonPublic);
-        var samples = new[]{("weather", "DrawWeatherFloat", 112), ("info", "DrawInfoFloat", 131), ("music", "DrawMusicFloat", 66)};
+        var samples = new[]{("weather", "DrawWeatherFloat", 112), ("info", "DrawInfoFloat", 131), ("music", "DrawMusicFloat", before ? 66 : 82)};
         foreach (float scale in new[]{1f, 1.25f, 1.5f})
         {
             int padding = before ? 0 : 8;
-            int width = (int)Math.Round((240 + padding) * scale);
-            using var sheet = new Bitmap(width * 2 + 36, (int)Math.Ceiling((310 + 3 * padding + 12) * scale) + 26);
+            int width = (int)Math.Round(((before ? 240 : 205) + padding) * scale);
+            using var sheet = new Bitmap(width * 2 + 36, (int)Math.Ceiling((326 + 3 * padding + 12) * scale) + 26);
             using var canvas = Graphics.FromImage(sheet);
             canvas.Clear(Color.FromArgb(34, 39, 45));
             for (int column = 0; column < 2; column++)

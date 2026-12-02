@@ -140,7 +140,17 @@ partial class VapePet
         float n = NightK();
         if (IsFog) outB = ApplyFog(outB);
         if (n > 0.02f) outB = ApplyNight(outB, n);
-        if (n > 0.02f) using (Graphics g = Graphics.FromImage(outB)) { g.SmoothingMode = SmoothingMode.AntiAlias; DrawNightLights(g, n); }
+        if (n > 0.02f) using (Graphics g = Graphics.FromImage(outB))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            foreach (var widget in VisibleWidgets())
+            {
+                var area = widget.Bounds;
+                area.Offset(-Left, -Top);
+                g.ExcludeClip(area);
+            }
+            DrawNightLights(g, n);
+        }
         // погода и панель — слоем ПОД котом. Сам слой перерисовывается редко (2 раза в секунду или при изменении),
         // а в каждом кадре только склеивается с котом в небольшом прямоугольнике панели.
         if (hudBuf == null || hudBuf.Width != Width || hudBuf.Height != Height)
@@ -230,6 +240,18 @@ partial class VapePet
 
         DrawWeatherGround(g);
         DrawPickups(g);
+        foreach (Particle p in parts)
+        {
+            if (p.Kind != 0) continue;
+            float fade = p.Max * 0.55f;
+            float k = p.Life <= fade ? 1f : Math.Clamp((p.Max - p.Life) / (p.Max - fade), 0, 1);
+            float fin = Math.Min(1f, p.Life / 6f);
+            int a = (int)(170 * k * fin);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(a / 2, 225, 228, 236)))
+                g.FillEllipse(b, p.X - p.R * 1.3f, p.Y - p.R * 1.3f, p.R * 2.6f, p.R * 2.6f);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(a, 246, 247, 250)))
+                g.FillEllipse(b, p.X - p.R, p.Y - p.R, p.R * 2, p.R * 2);
+        }
         List<Cat> zl = new List<Cat>();
         foreach (Cat c in guests) if (!c.Swimming) zl.Add(c);
         if (!me.Swimming) zl.Add(me);
@@ -254,16 +276,7 @@ partial class VapePet
         {
             float k = 1f, fade = p.Max * 0.55f;
             if (p.Life > fade) k = 1f - (p.Life - fade) / (p.Max - fade);
-            if (p.Kind == 0)
-            {
-                float fin = Math.Min(1f, p.Life / 6f);
-                int a = (int)(170 * k * fin);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(a / 2, 225, 228, 236)))
-                    g.FillEllipse(b, p.X - p.R * 1.3f, p.Y - p.R * 1.3f, p.R * 2.6f, p.R * 2.6f);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(a, 246, 247, 250)))
-                    g.FillEllipse(b, p.X - p.R, p.Y - p.R, p.R * 2, p.R * 2);
-            }
-            else if (p.Kind == 1)
+            if (p.Kind == 1)
             {
                 using (SolidBrush b = new SolidBrush(Alpha(pal[p.Col], (int)(230 * k))))
                     g.FillEllipse(b, p.X - p.R, p.Y - p.R, p.R * 2, p.R * 2);
