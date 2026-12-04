@@ -22,6 +22,7 @@ partial class VapePet
     string MsToken()
     {
         if (msToken.Length > 0) return msToken;
+        if (Rc2Profile.Active) return "";
         try
         {
             // Claude из Microsoft Store хранит настройки в своей «песочнице» Packages\Claude_*\LocalCache
@@ -269,7 +270,7 @@ partial class VapePet
     // ================= копия остатков у котика: мгновенный поиск =================
     class StockItem { public string Id, Name, Norm, Flat; public HashSet<string> Skel; public double Price, Stock; public List<KeyValuePair<string, double>> Stores = new List<KeyValuePair<string, double>>(); }
     volatile List<StockItem> stockCache; DateTime stockCacheAt = DateTime.MinValue; volatile bool stockCacheBusy; DateTime stockCacheTry = DateTime.MinValue; bool stockCacheLoaded;
-    static string StockCachePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_stock.tsv"); } }
+    static string StockCachePath { get { return Rc2Profile.DataPath("VapePet_stock.tsv"); } }
 
     static string NormName(string s) { return s.ToLowerInvariant().Replace('ё', 'е'); }
     // «скелет» латинского слова без гласных: haski ≈ husky (hsk)

@@ -81,6 +81,7 @@ partial class VapePet
     {
         tick++;
         if (tick % 60 == 0) PlaceWindow();
+        TickAlive();
 
         if (pendingMode >= 0)
         {
@@ -283,6 +284,8 @@ partial class VapePet
     void UpdateWalk()
     {
         if (dragging) { me.Walking = false; return; }
+        if (AliveEnabled && (MenuOpen || settingsWin?.Visible == true)) return;
+        if (AliveControlsWalk) return;
         if (activePetEvent != null) return;
         if (sleeping || coffeeT > 0 || yawnT > 0) { me.Walking = false; return; }
         if (MusicEligible)

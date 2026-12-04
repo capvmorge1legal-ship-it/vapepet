@@ -11,7 +11,7 @@ partial class VapePet
 {
     sealed record CurrencyValues(decimal USD, decimal EUR, decimal? CNY);
     sealed record CurrencyCache(DateTimeOffset ReceivedAt, CurrencyValues Current, CurrencyValues Previous);
-    static string CurrencyCachePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_rates.json");
+    static string CurrencyCachePath => Rc2Profile.DataPath("VapePet_rates.json");
     static readonly int[] CurrencyRetryMinutes = { 1, 5, 15 };
     CurrencyCache currency;
     Task<bool> currencyRefresh;

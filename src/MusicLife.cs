@@ -36,6 +36,8 @@ partial class VapePet
     int musicStyleCandidate = 8, musicWardrobeStyle = 8, musicWardrobeCandidate = 8;
     long musicCandidateSince, musicStyleChanged, musicWardrobeCandidateSince, musicWardrobeChanged;
     long musicLastPlaying, musicLastBeat, musicLastSound;
+    (string Source, string Title, string Artist) musicTrack;
+    MusicAudioFrame musicAnalysis;
     MusicMotion musicMotion, previousMusicMotion;
     const float MusicCycle = 2 * MathF.PI;
     int MusicStyle => musicShownStyle;
@@ -60,9 +62,17 @@ partial class VapePet
         bool playing = MusicPlaying;
         if (playing) musicLastPlaying = now;
         bool listen = playing && petOptions.MusicAudio;
+        var track = (mediaSource, mediaTitle, mediaArtist);
+        bool changedTrack = track != musicTrack;
+        if (changedTrack)
+        {
+            musicTrack = track;
+            musicAudio.ResetAnalysis();
+        }
         musicAudio.SetEnabled(listen);
-        MusicAudioFrame frame = listen ? musicAudio.Read() : default;
+        MusicAudioFrame frame = listen && !changedTrack ? musicAudio.Read() : default;
         bool audio = frame.Time != 0 && now - frame.Time < 500;
+        musicAnalysis = audio ? frame : default;
         float sensitivity = petOptions.MusicSensitivity <= 0 ? .72f : petOptions.MusicSensitivity >= 2 ? 1.35f : 1f;
         float energy = Math.Clamp(MathF.Sqrt(frame.Energy) * 2.45f * sensitivity, 0, 1);
         float bass = frame.Bass / Math.Max(.001f, frame.Bass + frame.Mid + frame.Treble);
@@ -141,6 +151,12 @@ partial class VapePet
     void AdvanceMusicMotion()
     {
         float tempo = MusicStyle switch { 1 => .085f, 3 => .20f, 4 => .17f, 5 => .15f, 7 => .050f, 8 => .10f, _ => .12f };
+        if (AliveEnabled && MusicStyle != 7 && musicAnalysis.TempoConfidence >= .68f)
+        {
+            // A movement cycle spans two beats. Keep the existing style and phase continuity.
+            float detected = Math.Clamp(musicAnalysis.Bpm * MusicCycle / 3600f, .07f, .23f);
+            tempo += (detected - tempo) * (.6f * musicAnalysis.TempoConfidence);
+        }
         // Beat accents change the pose and gently pull the phase through its velocity.
         float beatPull = musicAccent * MathF.Sin(musicPhase) * .075f;
         musicSpeed += (tempo + beatPull - musicSpeed) * .16f;

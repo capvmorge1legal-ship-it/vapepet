@@ -21,28 +21,43 @@ internal sealed class AliveMemory(string path)
     const int Version = 1;
     const int MaxBytes = 8192;
     string Backup => path + ".bak";
+    bool readOnlyVersion;
     public string Status { get; private set; } = "Память ещё не загружена";
 
     public AliveMemoryData Load()
     {
-        AliveMemoryData data = Read(path);
+        AliveMemoryData data = Read(path, out bool unsupported);
+        readOnlyVersion = unsupported;
+        if (unsupported)
+        {
+            Status = "UnsupportedVersion";
+            return null;
+        }
         if (data != null)
         {
             Status = "Loaded";
             return data;
         }
-        data = Read(Backup);
+        data = Read(Backup, out unsupported);
+        readOnlyVersion = unsupported;
+        if (unsupported)
+        {
+            Status = "UnsupportedVersion";
+            return null;
+        }
         Status = data != null ? "Recovered" : File.Exists(path) || File.Exists(Backup) ? "Invalid" : "Empty";
         return data;
     }
 
-    static AliveMemoryData Read(string file)
+    static AliveMemoryData Read(string file, out bool unsupported)
     {
+        unsupported = false;
         try
         {
             using var stream = File.OpenRead(file);
             if (stream.Length is <= 0 or > MaxBytes) return null;
             AliveMemoryData data = JsonSerializer.Deserialize<AliveMemoryData>(stream);
+            unsupported = data?.Version > Version;
             if (data?.Version != Version || data.Preferences is not { Length: 6 } || data.Completed < 0 ||
                 data.Feedback < 0 || !Unit(data.Energy) || !Unit(data.Joy) || !Unit(data.Curiosity) || !Unit(data.Calm))
                 return null;
@@ -60,6 +75,13 @@ internal sealed class AliveMemory(string path)
 
     public bool Save(AliveMemoryData data)
     {
+        AliveMemoryData previous = Read(path, out bool unsupported);
+        _ = Read(Backup, out bool unsupportedBackup);
+        if (readOnlyVersion || unsupported || unsupportedBackup)
+        {
+            Status = "UnsupportedVersion";
+            return false;
+        }
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -69,7 +91,7 @@ internal sealed class AliveMemory(string path)
                 JsonSerializer.Serialize(stream, data);
                 stream.Flush(flushToDisk: true);
             }
-            if (Read(path) != null)
+            if (previous != null)
                 File.Replace(temporary, path, Backup);
             else
                 File.Move(temporary, path, true);
@@ -93,6 +115,7 @@ internal sealed class AliveMemory(string path)
         {
             File.Delete(Backup);
             File.Delete(path);
+            readOnlyVersion = false;
             Status = "Empty";
             return true;
         }

@@ -26,7 +26,7 @@ partial class VapePet
     string forcedWeather, liveWeather;
     int weatherRequest;
     record WeatherCache(double Lat, double Lon, string Response);
-    static string WeatherCachePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_weather.json");
+    static string WeatherCachePath => Rc2Profile.DataPath("VapePet_weather.json");
     float forceNight = -1; // для отладки
     List<float[]> clouds = new List<float[]>(), fogBanks = new List<float[]>();
 

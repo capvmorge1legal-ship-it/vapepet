@@ -314,6 +314,7 @@ partial class VapePet
         hfs.Checked = hideInFullscreen; MakeToggle(hfs); sets.DropDownItems.Add(hfs);
         AddPetLifeSettings(sets.DropDownItems);
         sets.DropDownItems.Add("День рождения кота…", null, delegate { AskPetBirthday(); });
+        AddAliveOptions(sets);
 
         sets.DropDownItems.Add(MenuHeader("Погода"));
         ToolStripMenuItem wx = Take("Погода") as ToolStripMenuItem;
@@ -345,8 +346,8 @@ partial class VapePet
 
         sets.DropDownItems.Add(MenuHeader("Обновления"));
         ToolStripMenuItem au = new ToolStripMenuItem("Обновляться автоматически", null, delegate (object o, EventArgs e) { autoUpdate = !autoUpdate; ((ToolStripMenuItem)o).Checked = autoUpdate; SaveSettings(); });
-        au.Checked = autoUpdate; MakeToggle(au); sets.DropDownItems.Add(au);
-        sets.DropDownItems.Add(new ToolStripMenuItem("Проверить обновления", Badge("↻", Color.FromArgb(80, 150, 230)), delegate { CheckUpdate(true); }));
+        au.Checked = autoUpdate && !Rc2Profile.Active; au.Enabled = !Rc2Profile.Active; MakeToggle(au); sets.DropDownItems.Add(au);
+        sets.DropDownItems.Add(new ToolStripMenuItem("Проверить обновления", Badge("↻", Color.FromArgb(80, 150, 230)), delegate { CheckUpdate(true); }) { Enabled = !Rc2Profile.Active });
 
         sets.DropDownItems.Add(MenuHeader("О приложении"));
         ToolStripMenuItem av = new ToolStripMenuItem("VapePet " + AppVersion); av.Enabled = false; sets.DropDownItems.Add(av);

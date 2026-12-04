@@ -208,7 +208,7 @@ partial class VapePet
                 {
                     string name = Clean(it.Text).Trim();
                     t = GetTab(name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase) ? "Обновления" : name);
-                    if (name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase)) { SRow v = new SRow(); v.Kind = 4; v.Text = "Установлена версия " + AppVersion + ". Новые версии ставятся сами из GitHub (не чаще раза в 6 часов)."; t.Rows.Add(v); }
+                    if (name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase)) { SRow v = new SRow(); v.Kind = 4; v.Text = Rc2Profile.Active ? "VapePet " + AppVersion + " ALIVE RC2 Integrated · отдельный профиль" : "Установлена версия " + AppVersion + ". Новые версии ставятся сами из GitHub (не чаще раза в 6 часов)."; t.Rows.Add(v); }
                     continue;
                 }
                 if (t == null) t = GetTab("Общие");

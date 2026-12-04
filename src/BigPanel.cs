@@ -501,13 +501,13 @@ partial class VapePet
 
     static void CrashLog(Exception ex)
     {
-        try { File.AppendAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_crash.log"), DateTime.Now + "\r\n" + ex + "\r\n\r\n", Encoding.UTF8); } catch { }
+        try { File.AppendAllText(Rc2Profile.DataPath("VapePet_crash.log"), DateTime.Now + "\r\n" + ex + "\r\n\r\n", Encoding.UTF8); } catch { }
     }
 
     public static void Start()
     {
         bool created;
-        using (Mutex m = new Mutex(true, "VapePet_SingleInstance", out created))
+        using (Mutex m = new Mutex(true, Rc2Profile.MutexName, out created))
         {
             if (!created) return;
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);      // windows-1251 для ЦБ

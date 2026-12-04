@@ -206,7 +206,8 @@ partial class VapePet
     }
 
     // ПРОФИЛЬ: создайте файл %APPDATA%\VapePet_profile.flag — раз в 10 с пишет время по этапам в VapePet_profile.log
-    static readonly bool prof = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_profile.flag"));
+    static readonly Lazy<bool> ProfileTiming = new(() => File.Exists(Rc2Profile.DataPath("VapePet_profile.flag")));
+    static bool prof => ProfileTiming.Value;
     long[] profT = new long[6]; int profN;
     void ProfAdd(int i, long from) { profT[i] += System.Diagnostics.Stopwatch.GetTimestamp() - from; }
     void ProfTick()
@@ -534,6 +535,11 @@ partial class VapePet
         int ph = (tick + c.Id * 97) % 260;
         float tw = ph < 7 ? (float)Math.Sin(ph / 7f * Math.PI) : 0;
         float droop = c.SweatT > 0 || c.Shake > 0 ? 1f : 0f;
+        if (c == me && droop == 0)
+        {
+            AliveVisual expression = AliveOverlay;
+            droop += expression.Blend * Math.Max(0, expression.Emotion.Calm - .5f) * .6f;
+        }
         for (int k = -1; k <= 1; k += 2)
         {
             float tx = k * (3 * (k > 0 ? tw : 0) + 6 * droop), ty = 5 * (k > 0 ? tw : 0) + 9 * droop;
@@ -750,6 +756,9 @@ partial class VapePet
         float sw = walking ? (float)Math.Sin(ph) : music.Step;
         float bob = walking ? Math.Abs((float)Math.Sin(ph)) * 3f : (float)Math.Sin(visualTick * 0.07f + c.Id) * 0.8f + 0.8f + music.Bob;
         float tw = (float)Math.Sin((visualTick + c.Id * 37) * (walking ? 0.2f : (c.HappyT > 0 ? 0.32f : 0.075f))) * (c.AngryT > 0 ? 1.6f : 1f) + (walking ? 0.4f : 0) + music.Tail;
+        AliveVisual expression = c == me ? AliveOverlay : default;
+        if (emo == 0 && !MusicVisible && expression.Blend * expression.Smile > .65f) emo = 1;
+        tw += expression.Blend * (expression.Emotion.Curiosity - .5f) * MathF.Sin(visualTick * .11f);
         bool blink = c.PuffT > 55 || (c.BlinkT > 0 && (c.BlinkT <= 6 ? true : (c.BlinkT > 13 || (c.BlinkT > 6 && c.BlinkT <= 9))));
         bool umb = WantsUmbrella(c), hold = c.Hold != ' ';
         Color armC = HasSleeves(o) ? c1 : fur, armD = Dark(armC, 0.84f);
@@ -762,7 +771,12 @@ partial class VapePet
         if (!c.Lying)
         {
             float br = (float)Math.Sin(visualTick * 0.085f + c.Id);
-            if (!walking && !c.Jumping) { sy += 0.018f * br; sx -= 0.012f * br; }
+            if (!walking && !c.Jumping)
+            {
+                float breathing = br * (1 + expression.Blend * (expression.Emotion.Energy - .5f) * .5f);
+                sy += .018f * breathing;
+                sx -= .012f * breathing;
+            }
             if (walking) { float contact = 1 - Math.Abs((float)Math.Sin(ph)); sy -= 0.05f * contact; sx += 0.04f * contact; }
             if (c.Jumping) { float jt = Math.Min(1f, c.JT / (float)Math.Max(1, c.JDur)); float st2 = Math.Abs((float)Math.Cos(Math.PI * jt)); sy += 0.11f * st2; sx -= 0.07f * st2; }
             if (c.LandT > 0) { float lk = c.LandT / 8f; lk = lk * lk; sy -= 0.17f * lk; sx += 0.13f * lk; }

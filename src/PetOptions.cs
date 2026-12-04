@@ -1,11 +1,18 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using VapePetApp.Alive;
 
 partial class VapePet
 {
     sealed class PetOptions
     {
+        public bool AliveEnabled { get; set; }
+        public bool AliveEmotions { get; set; } = true;
+        public bool AlivePersistence { get; set; }
+        public bool AliveLearning { get; set; }
+        public AliveMode AliveMode { get; set; }
+        public AlivePersonality AlivePersonality { get; set; }
         public float Frost { get; set; } = -10;
         public float Cold { get; set; } = 5;
         public float Cool { get; set; } = 15;
@@ -32,7 +39,7 @@ partial class VapePet
     }
 
     readonly PetOptions petOptions = LoadPetOptions();
-    static string PetOptionsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_life.json");
+    static string PetOptionsPath => Rc2Profile.DataPath("VapePet_life.json");
     static PetOptions LoadPetOptions()
     {
         try { return JsonSerializer.Deserialize<PetOptions>(File.ReadAllText(PetOptionsPath)) ?? new PetOptions(); }

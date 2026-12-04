@@ -72,7 +72,7 @@ partial class VapePet
 
         // --- сон / пробуждение
         int sleepAfter = (night ? 60 : 180) * 1000;
-        if (sleeping)
+        if (sleeping && aliveVisualAction != VapePetApp.Alive.AliveAction.Sleep)
         {
             if (!LifeFree && mode != 0) { sleeping = false; me.Lying = false; }
             else if (idle < 1500) Wake();
@@ -85,7 +85,7 @@ partial class VapePet
             }
         }
         if (!LifeFree) return;
-        if (idle > sleepAfter && me.PuffT == 0)
+        if (!AliveEnabled && idle > sleepAfter && me.PuffT == 0)
         {
             sleeping = true; sleepZ = 0; me.Lying = true; me.Walking = false; me.TX = me.X; me.Hold = ' ';
             LifeSay(night ? "Спокойной ночи…" : "Посплю, пока тебя нет");
@@ -130,7 +130,7 @@ partial class VapePet
         if (lifeTick % 60 == 30) TimeOfDay(now);
 
         // Новая автономная система личности работает только в свободном режиме.
-        PetBrainStep(idle, mouseNear, m);
+        if (!AliveEnabled) PetBrainStep(idle, mouseNear, m);
     }
 
     void PetBrainStep(int idle, bool mouseNear, Point cursor)

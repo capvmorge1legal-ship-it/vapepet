@@ -28,6 +28,11 @@ static class VapePetProgram
     [STAThread]
     static void Main(string[] args)
     {
+        if (AliveHeadless.TryRun(args, out int headlessStatus))
+        {
+            Environment.ExitCode = headlessStatus;
+            return;
+        }
         if (args != null && args.Length > 0 && string.Equals(args[0], "--ui-preview", StringComparison.OrdinalIgnoreCase))
         {
             string path = args.Length > 1 ? args[1] : Path.Combine(Environment.CurrentDirectory, "ui-preview.png");
@@ -36,6 +41,16 @@ static class VapePetProgram
             string widgets = Path.Combine(dir, "widgets-preview.png");
             int b = VapePet.RenderWidgetsPreview(widgets);
             Environment.ExitCode = a != 0 ? a : b;
+            return;
+        }
+        if (args.Length != 0 && (args.Length != 2 || !string.Equals(args[0], "--rc2-isolated", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = 2;
+            return;
+        }
+        if (!Rc2Profile.SetUp(args.Length == 0 ? null : args[1]))
+        {
+            Environment.ExitCode = 2;
             return;
         }
         VapePet.Start();

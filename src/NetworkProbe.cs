@@ -50,7 +50,7 @@ partial class VapePet
         catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}; {ex.GetBaseException().Message}"; }
         finally
         {
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_network.log");
+            string path = Rc2Profile.DataPath("VapePet_network.log");
             string line = $"{DateTimeOffset.Now:O} {url} HTTP={(status.HasValue ? (int)status.Value : 0)} ms={watch.ElapsedMilliseconds} VPN={(vpn ? "on" : "off-or-undetected")} {error}";
             try
             {

@@ -414,7 +414,7 @@ partial class VapePet
         usefulTick++;
         if (dodgeNotes && usefulTick % 10 == 3) ScanNotes();
         NoteStep();
-        if (dlWatch && usefulTick % 15 == 7) ScanDownloads();
+        if (!Rc2Profile.Active && dlWatch && usefulTick % 15 == 7) ScanDownloads();
         if (dlDoneT > 0) dlDoneT--;
         AlarmStep();
         MediaTick();
@@ -474,7 +474,18 @@ partial class VapePet
         if (m.Msg == 0x0312) HandleLayoutHotkey(m);
     }
 
-    void ClipInit() { try { AddClipboardFormatListener(Handle); } catch (Exception ex) { GuardLog("буфер обмена", ex); } HotkeyInit(); LayoutHotkeyInit(); }
+    void ClipInit()
+    {
+        if (Rc2Profile.Active)
+        {
+            // A new profile has no layout shortcut. Explicitly configured shortcuts may be restored.
+            LayoutHotkeyInit();
+            return;
+        }
+        try { AddClipboardFormatListener(Handle); } catch (Exception ex) { GuardLog("буфер обмена", ex); }
+        HotkeyInit();
+        LayoutHotkeyInit();
+    }
 
     void OnClipboard()
     {

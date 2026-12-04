@@ -22,7 +22,7 @@ partial class VapePet
 
     void StartBrowserMusic()
     {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_music_bridge.key");
+        string path = Rc2Profile.DataPath("VapePet_music_bridge.key");
         if (!File.Exists(path)) return;
         try
         {

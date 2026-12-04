@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 internal readonly record struct MusicAudioFrame(long Time, float Energy, float Bass, float Mid, float Treble,
-    float Activity, long BeatTime, float BeatStrength);
+    float Activity, long BeatTime, float BeatStrength, float Bpm = 0, float TempoConfidence = 0);
 
 internal sealed class MusicAudioCapture
 {
@@ -15,6 +15,18 @@ internal sealed class MusicAudioCapture
     MusicAudioFrame latest;
     CancellationTokenSource cancellation;
     Task worker;
+    int generation;
+    int captureErrors;
+
+    public int CaptureErrors => Volatile.Read(ref captureErrors);
+    public void ResetAnalysis()
+    {
+        lock (frameLock)
+        {
+            Interlocked.Increment(ref generation);
+            latest = default;
+        }
+    }
 
     public MusicAudioFrame Read()
     {
@@ -53,10 +65,10 @@ internal sealed class MusicAudioCapture
         }
     }
 
-    void Publish(CancellationToken stop, MusicAudioFrame frame)
+    void Publish(CancellationToken stop, MusicAudioFrame frame, int? captureGeneration = null)
     {
         lock (frameLock)
-            if (!stop.IsCancellationRequested) latest = frame;
+            if (!stop.IsCancellationRequested && (captureGeneration == null || captureGeneration == generation)) latest = frame;
     }
 
     void CaptureLoop(CancellationToken stop)
@@ -65,7 +77,7 @@ internal sealed class MusicAudioCapture
         {
             try { CaptureEndpoint(stop); }
             catch (Exception ex) when (ex is COMException or InvalidComObjectException or
-                NotSupportedException or InvalidCastException) { }
+                NotSupportedException or InvalidCastException) { Interlocked.Increment(ref captureErrors); }
             finally { Publish(stop, default); }
             if (stop.WaitHandle.WaitOne(1250)) return;
         }
@@ -103,9 +115,16 @@ internal sealed class MusicAudioCapture
 
             long lastFrame = Environment.TickCount64;
             long nextEndpointCheck = lastFrame + 2000;
-            Publish(stop, new MusicAudioFrame(lastFrame, 0, 0, 0, 0, 0, 0, 0));
+            int currentGeneration = Volatile.Read(ref generation);
+            Publish(stop, new MusicAudioFrame(lastFrame, 0, 0, 0, 0, 0, 0, 0), currentGeneration);
             while (WaitHandle.WaitAny(events, 180) != 0 && !stop.IsCancellationRequested)
             {
+                int requestedGeneration = Volatile.Read(ref generation);
+                if (requestedGeneration != currentGeneration)
+                {
+                    analyzer.ResetWindow();
+                    currentGeneration = requestedGeneration;
+                }
                 for (int packet = 0; packet < 32 && !stop.IsCancellationRequested; packet++)
                 {
                     Check(capture.GetNextPacketSize(out uint frames));
@@ -122,7 +141,7 @@ internal sealed class MusicAudioCapture
                         if (analyzer.TryRead(out MusicAudioFrame analysis))
                         {
                             lastFrame = analysis.Time;
-                            Publish(stop, analysis);
+                            Publish(stop, analysis, currentGeneration);
                         }
                     }
                     finally { Check(capture.ReleaseBuffer(frames)); }
@@ -133,7 +152,7 @@ internal sealed class MusicAudioCapture
                 {
                     analyzer.ResetWindow();
                     lastFrame = now;
-                    Publish(stop, new MusicAudioFrame(now, 0, 0, 0, 0, 0, 0, 0));
+                    Publish(stop, new MusicAudioFrame(now, 0, 0, 0, 0, 0, 0, 0), currentGeneration);
                 }
                 if (now >= nextEndpointCheck)
                 {
@@ -175,7 +194,7 @@ internal sealed class MusicAudioCapture
         if (instance != null) Marshal.ReleaseComObject(instance);
     }
 
-    sealed class Analyzer
+    internal sealed class Analyzer
     {
         const ushort Pcm = 1, Float = 3;
         const int Extensible = 0xfffe;
@@ -184,17 +203,20 @@ internal sealed class MusicAudioCapture
         static readonly Guid FloatFormat = new("00000003-0000-0010-8000-00aa00389b71");
         readonly int channels, block, sampleBytes, stride, window;
         readonly bool floating;
+        readonly Func<long> clock;
+        readonly MusicTempo tempo = new();
         readonly float bassAlpha, bodyAlpha;
         readonly float[] bassFilter, bodyFilter;
         int samples, skip;
         float fullPower, bassPower, midPower, highPower;
         float baseline, previous, activity;
-        long lastBeat;
+        long lastBeat, windowTime;
         float beatStrength;
         MusicAudioFrame pending;
 
-        public Analyzer(IntPtr format)
+        public Analyzer(IntPtr format, Func<long> clock = null)
         {
+            this.clock = clock ?? (() => Environment.TickCount64);
             int kind = (ushort)Marshal.ReadInt16(format, 0);
             channels = (ushort)Marshal.ReadInt16(format, 2);
             int rate = Marshal.ReadInt32(format, 4);
@@ -226,7 +248,10 @@ internal sealed class MusicAudioCapture
             Array.Clear(bodyFilter);
             skip = samples = 0;
             fullPower = bassPower = midPower = highPower = 0;
-            previous = 0;
+            previous = baseline = activity = beatStrength = 0;
+            lastBeat = windowTime = 0;
+            pending = default;
+            tempo.Reset();
         }
 
         public unsafe void Add(IntPtr buffer, int frames)
@@ -278,18 +303,25 @@ internal sealed class MusicAudioCapture
             float signal = bass * .7f + energy * .3f;
             float rise = Math.Max(0, signal - previous);
             float floor = Math.Max(.004f, baseline);
-            long now = Environment.TickCount64;
-            if (energy >= SilenceFloor && signal > floor * 1.22f && rise > Math.Max(.0025f, floor * .14f) && now - lastBeat >= 175)
+            long now = clock();
+            if (windowTime == 0 || Math.Abs(now - windowTime) > 250)
+                windowTime = now;
+            else
+                windowTime += 25; // 40 analysis windows per second, including batched WASAPI packets.
+            if (energy >= SilenceFloor && signal > floor * 1.22f && rise > Math.Max(.0025f, floor * .14f) &&
+                (lastBeat == 0 || windowTime - lastBeat >= 175))
             {
-                lastBeat = now;
+                lastBeat = windowTime;
                 beatStrength = Math.Clamp(rise / floor, .20f, 1f);
+                tempo.Observe(windowTime);
             }
             baseline += (signal - baseline) * .045f;
             previous = signal;
             float drive = Math.Clamp(rise / floor * 1.4f, 0, 1);
             activity += (drive - activity) * (drive > activity ? .14f : .03f);
+            MusicTempoFrame estimate = tempo.Read(windowTime);
             pending = new MusicAudioFrame(now, energy >= SilenceFloor ? energy : 0,
-                bass, mid, treble, activity, lastBeat, beatStrength);
+                bass, mid, treble, activity, Math.Min(now, lastBeat), beatStrength, estimate.Bpm, estimate.Confidence);
             samples = 0;
             fullPower = bassPower = midPower = highPower = 0;
         }

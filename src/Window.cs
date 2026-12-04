@@ -247,6 +247,12 @@ partial class VapePet
     void RestartSelf()
     {
         if (restarting) return; restarting = true;
+        if (Rc2Profile.Active)
+        {
+            CrashLog(new Exception("[RC2] Защитное завершение"));
+            Close();
+            return;
+        }
         try
         {
             CrashLog(new Exception("[защита] перезапуск котика"));

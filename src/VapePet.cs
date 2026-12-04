@@ -144,7 +144,7 @@ public partial class VapePet : Form
     }
     float HudX(float w) { return petLeft ? W(2) : Width - w - W(2); }
 
-    static string SettingsPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet.txt"); } }
+    static string SettingsPath => Rc2Profile.DataPath("VapePet.txt");
 
     public VapePet(float dpiValue, bool preview = false)
     {
@@ -386,7 +386,7 @@ public partial class VapePet : Form
             if (prof) ProfTick();
         };
         if (preview) return;
-        FormClosed += delegate { musicAudio.Shutdown(); DisposeFloatingWidgets(); DisposeMenus(); };
+        FormClosed += delegate { SaveAlive(); musicAudio.Shutdown(); DisposeFloatingWidgets(); DisposeMenus(); };
         Shown += delegate { PrepareMenus(); };
         Microsoft.Win32.SystemEvents.SessionSwitch += delegate { needReset = 3; };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { needReset = 3; };

@@ -69,7 +69,7 @@ partial class VapePet
     }
 
     // ================= обновления с GitHub =================
-    public const string AppVersion = "3.3.4";
+    public const string AppVersion = "4.0.0";
     const string UpdateRepo = "capvmorge1legal-ship-it/vapepet";
     bool autoUpdate = true, updBusy, updSaid; string savedVer = "";
     const int UpdEvery = 30 * 60 * 60 * 6;      // раз в 6 часов (30 кадров в секунду)
@@ -77,6 +77,7 @@ partial class VapePet
 
     void UpdateTick()
     {
+        if (Rc2Profile.Active) return;
         if (!updSaid && ++updStart > 30 * 8)
         {
             updSaid = true;
@@ -138,6 +139,7 @@ partial class VapePet
 
     void CheckUpdate(bool manual)
     {
+        if (Rc2Profile.Active) return;
         if (updBusy) return;
         if (!RunningAsExe) { if (manual) LifeSay("Обновляюсь только из VapePet.exe"); return; }
         updBusy = true;
@@ -184,6 +186,7 @@ partial class VapePet
 
     void ApplyUpdate(string file, string ver)
     {
+        if (Rc2Profile.Active) return;
         string exe = Application.ExecutablePath;
         string dir = Path.GetDirectoryName(exe);
         string ps = "Wait-Process -Id " + System.Diagnostics.Process.GetCurrentProcess().Id + " -Timeout 20 -ErrorAction SilentlyContinue; " +
