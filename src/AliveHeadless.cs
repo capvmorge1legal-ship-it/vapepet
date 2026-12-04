@@ -159,6 +159,34 @@ internal static class AliveHeadless
                 }
                 Require(Count(AlivePersonality.Curious) > Count(AlivePersonality.Calm) + 60, "personality difference was too small");
             });
+            Run("Same seed replays decisions, feedback and completion exactly", () =>
+            {
+                (AliveBrain Brain, AliveDecision[] Decisions) Replay(int seed)
+                {
+                    var brain = new AliveBrain(seed);
+                    var decisions = new AliveDecision[360];
+                    for (int step = 0; step < decisions.Length; step++)
+                    {
+                        var world = new AliveWorld(13 + step / 200, step % 90, false, step % 60 is >= 51 and <= 56,
+                            false, step % 60 == 33, false, false);
+                        var signal = step % 9 == 0 ? AliveSignal.Positive : AliveSignal.None;
+                        brain.Advance(world, AliveMode.Autonomous, AlivePersonality.Curious, true, signal);
+                        decisions[step] = brain.State;
+                    }
+                    return (brain, decisions);
+                }
+                var first = Replay(4187);
+                var same = Replay(4187);
+                var different = Replay(4188);
+                Require(first.Decisions.SequenceEqual(same.Decisions) &&
+                    first.Brain.History().SequenceEqual(same.Brain.History()) &&
+                    first.Brain.Feedback == 40 && same.Brain.Feedback == 40 &&
+                    first.Brain.Completed > 0 && first.Brain.Completed == same.Brain.Completed &&
+                    first.Brain.Cancelled == same.Brain.Cancelled &&
+                    first.Brain.CaptureMemory().Preferences.SequenceEqual(same.Brain.CaptureMemory().Preferences),
+                    "same-seed replay diverged");
+                Require(!first.Decisions.SequenceEqual(different.Decisions), "control seed did not exercise variable decisions");
+            });
             Run("Observed movement completion issues one response", () =>
             {
                 var brain = new AliveBrain(4187);
