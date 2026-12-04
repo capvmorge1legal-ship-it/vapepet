@@ -281,6 +281,10 @@ partial class VapePet
         Rectangle CloseR { get { return new Rectangle(ClientSize.Width - S(48), 0, S(48), TitleH); } }
         Rectangle MinR { get { return new Rectangle(ClientSize.Width - S(96), 0, S(48), TitleH); } }
         bool HomeTab { get { return cur < tabs.Count && tabs[cur].Name == "Общие"; } }
+        const int HomeBannerHeight = 136, HomeViewHeight = 162;
+        int HomeViewTop => TitleH + S(HomeBannerHeight + 18);
+        int HomeBehaviorTop => HomeViewTop + S(HomeViewHeight + 8);
+        int HomeWidgetsTop => HomeBehaviorTop + S(164);
 
         SRow RowStarts(string text)
         {
@@ -288,6 +292,8 @@ partial class VapePet
             foreach (SRow r in tabs[cur].Rows) if ((r.Text ?? "").StartsWith(text, StringComparison.OrdinalIgnoreCase)) return r;
             return null;
         }
+
+        SRow HomeLayoutHotkeyRow() => p.layoutHotkeyItem == null ? null : tabs[cur].Rows.Find(row => row.Item == p.layoutHotkeyItem);
 
         SRow[] HomeBehavior()
         {
@@ -300,7 +306,7 @@ partial class VapePet
         {
             foreach (SRow r in tabs[cur].Rows) { r.R = Rectangle.Empty; r.ChoiceR.Clear(); }
 
-            int y1 = TitleH + S(190), pad = S(18);
+            int y1 = HomeViewTop, pad = S(18);
             SRow size = RowStarts("Размер"), mon = RowStarts("Монитор"), corner = RowStarts("Угол"), fright = RowStarts("Пуглив");
             SRow panel = RowStarts("Сеть и курсы"), weather = RowStarts("Погода"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), floats = RowStarts("Свободные");
 
@@ -326,7 +332,11 @@ partial class VapePet
                 for (int i = 0; i < corner.Choices.Count; i++) corner.ChoiceR.Add(new Rectangle(bx + i * (bw + S(6)), corner.R.Y, bw, S(38)));
             }
 
-            int y2 = y1 + S(134);
+            SRow hotkey = HomeLayoutHotkeyRow();
+            if (hotkey != null)
+                hotkey.R = new Rectangle(x0 + pad, y1 + S(122), w - pad * 2, S(32));
+
+            int y2 = HomeBehaviorTop;
             if (fright != null)
             {
                 fright.R = new Rectangle(x0 + pad, y2 + S(38), w - pad * 2, S(38));
@@ -341,7 +351,7 @@ partial class VapePet
                 if (behavior[i] != null)
                     behavior[i].R = new Rectangle(x0 + S(16) + i * (tile + S(6)), y2 + S(83), tile, S(60));
 
-            int y3 = y2 + S(164);
+            int y3 = HomeWidgetsTop;
             List<SRow> wr = new List<SRow>();
             if (weather != null) wr.Add(weather); if (panel != null) wr.Add(panel); if (music != null) wr.Add(music); if (quick != null) wr.Add(quick); if (floats != null) wr.Add(floats);
             for (int i = 0; i < wr.Count; i++)
@@ -532,7 +542,7 @@ partial class VapePet
             int x0 = SideW + S(12);
             g.SetClip(new Rectangle(SideW + 1, TitleH, ClientSize.Width - SideW - 1, ClientSize.Height - TitleH));
             g.TranslateTransform(0, -scroll);
-            DrawMural(g, x0, TitleH + S(8), ClientSize.Width - x0 - S(17), HomeTab ? S(172) : S(70), tabs[cur].Name);
+            DrawMural(g, x0, TitleH + S(8), ClientSize.Width - x0 - S(17), HomeTab ? S(HomeBannerHeight) : S(70), tabs[cur].Name);
             if (HomeTab) DrawHome(g, x0, ClientSize.Width - x0 - S(17));
             else
             {
@@ -600,15 +610,18 @@ partial class VapePet
 
         void DrawHome(Graphics g, int x0, int w)
         {
-            int y1 = TitleH + S(190);
-            Rectangle view = new Rectangle(x0, y1, w, S(126));
-            Rectangle behavior = new Rectangle(x0, y1 + S(134), w, S(154));
-            Rectangle widgets = new Rectangle(x0, y1 + S(298), w, S(104));
-            Rectangle styles = new Rectangle(x0, y1 + S(412), w, S(152));
+            Rectangle view = new Rectangle(x0, HomeViewTop, w, S(HomeViewHeight));
+            Rectangle behavior = new Rectangle(x0, HomeBehaviorTop, w, S(154));
+            Rectangle widgets = new Rectangle(x0, HomeWidgetsTop, w, S(104));
+            Rectangle styles = new Rectangle(x0, HomeWidgetsTop + S(114), w, S(152));
             DrawSectionCard(g, view, "▣", "Вид и интерфейс", MenuAc);
             DrawSectionCard(g, behavior, "●", "Поведение", MenuAc);
             DrawSectionCard(g, widgets, "▦", "Виджеты на рабочем столе", MenuAc);
             DrawSectionCard(g, styles, "◉", "Стиль интерфейса", MenuAc);
+
+            SRow hotkey = HomeLayoutHotkeyRow();
+            if (hotkey != null)
+                DrawRow(g, hotkey, tabs[cur].Rows.IndexOf(hotkey) == hoverRow);
 
             SRow size = RowStarts("Размер"), mon = RowStarts("Монитор"), corner = RowStarts("Угол"), fright = RowStarts("Пуглив");
             SRow weather = RowStarts("Погода"), panel = RowStarts("Сеть и курсы"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), floats = RowStarts("Свободные");

@@ -51,6 +51,8 @@ partial class VapePet
             {
                 int eq = ln.IndexOf('='); if (eq < 0) continue;
                 string k = ln.Substring(0, eq).Trim(), val = ln.Substring(eq + 1).Trim();
+                if (k == "layout_hotkey" && int.TryParse(val, out int layoutKey) && IsLayoutHotkey((Keys)layoutKey))
+                    layoutHotkey = (Keys)layoutKey;
                 if (k == "size" && int.TryParse(val, out v) && v >= 0 && v < SizeSteps.Length) sizeIdx = v;
                 if (k == "pet_curiosity") petBrain.Curiosity = PetStat(val, 65f);
                 if (k == "pet_playfulness") petBrain.Playfulness = PetStat(val, 60f);
@@ -157,6 +159,7 @@ partial class VapePet
             sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + AppVersion);
             sl.Add("links=1");
             foreach (string[] l in links) sl.Add("link=" + l[0].Replace("|", "/") + "|" + l[1]);
+            sl.Add("layout_hotkey=" + ((int)layoutHotkey).ToString(CultureInfo.InvariantCulture));
             File.WriteAllLines(SettingsPath, sl.ToArray(), Encoding.UTF8);
         }
         catch { }

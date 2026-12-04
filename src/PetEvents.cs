@@ -100,8 +100,6 @@ partial class VapePet
             else if (petPose == "fan") g.RotateTransform((float)Math.Sin(tick * .44) * 7);
             else if (petPose == "tired") g.RotateTransform(20 * (float)Math.Sin(petPoseTime * Math.PI / 65));
         }
-        if (HasMusicSession && mediaPlaying && LifeFree && !cat.Walking && !sleeping)
-            g.RotateTransform((float)Math.Sin(tick * .28) * 5);
         var motion = activePetEvent;
         if (motion == null) return;
         float t = (float)petEventAge / motion.Duration;

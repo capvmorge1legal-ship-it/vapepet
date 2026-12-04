@@ -471,9 +471,10 @@ partial class VapePet
         if (m.Msg == 0x031D) { try { OnClipboard(); } catch (Exception ex) { GuardLog("буфер обмена", ex); } }
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == 0x4B1D) { try { ScreenHelper(); } catch (Exception ex) { GuardLog("экран", ex); } }
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == 0x4B1E) { try { if (MenuOpen) CloseMenu(); else ShowMenu(Cursor.Position); } catch (Exception ex) { GuardLog("меню", ex); } }
+        if (m.Msg == 0x0312) HandleLayoutHotkey(m);
     }
 
-    void ClipInit() { try { AddClipboardFormatListener(Handle); } catch (Exception ex) { GuardLog("буфер обмена", ex); } HotkeyInit(); }
+    void ClipInit() { try { AddClipboardFormatListener(Handle); } catch (Exception ex) { GuardLog("буфер обмена", ex); } HotkeyInit(); LayoutHotkeyInit(); }
 
     void OnClipboard()
     {

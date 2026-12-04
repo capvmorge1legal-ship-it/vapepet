@@ -102,7 +102,7 @@ partial class VapePet
         }
 
         UpdateWeather();
-        try { LifeStep(); LifeTimers(); ApplyTimeOutfit(); if (tick % 90 == 0) TickHoliday(); TickMusicReaction(); TickSystemReaction(); TickPetReminder(); TickStartupReaction(); TickPetEvents(); } catch (Exception ex) { GuardLog("жизнь котика", ex); }
+        try { LifeStep(); LifeTimers(); ApplyTimeOutfit(); TickMusicLife(); if (tick % 90 == 0) TickHoliday(); TickMusicReaction(); TickSystemReaction(); TickPetReminder(); TickStartupReaction(); TickPetEvents(); } catch (Exception ex) { GuardLog("жизнь котика", ex); }
         try { UsefulStep(); } catch (Exception ex) { GuardLog("полезное", ex); }
         try { if (!clipInited) { clipInited = true; ClipInit(); } NetTick(); PanelTick(); StockCacheTick(); BigTick(); } catch (Exception ex) { GuardLog("сеть/буфер", ex); }
         UpdateMedia();
@@ -285,6 +285,11 @@ partial class VapePet
         if (dragging) { me.Walking = false; return; }
         if (activePetEvent != null) return;
         if (sleeping || coffeeT > 0 || yawnT > 0) { me.Walking = false; return; }
+        if (MusicEligible)
+        {
+            me.Walking = false; me.WalkVelocity = 0; me.Phase = 1; me.T = 30;
+            return;
+        }
         if (musicT > 0 || movieT > 0 || aiBusy)
         {
             me.Walking = false;

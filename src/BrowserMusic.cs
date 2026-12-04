@@ -14,6 +14,7 @@ partial class VapePet
 
     readonly object browserMusicLock = new object();
     BrowserTrack browserTrack;
+    long browserMusicGeneration;
     BrowserCommand browserCommand;
     HttpListener browserMusicListener;
     bool musicFromBrowser;
@@ -73,7 +74,11 @@ partial class VapePet
                 {
                     bool fresh = browserTrack != null && Environment.TickCount64 - browserTrack.Received < 5000;
                     if (!fresh || browserTrack.Tab == state.Tab || (state.Playing && !browserTrack.Playing))
+                    {
+                        if (browserTrack?.Tab != state.Tab) browserCommand = null;
                         browserTrack = state with { Received = Environment.TickCount64 };
+                        browserMusicGeneration++;
+                    }
                     if (browserCommand?.Tab == state.Tab && browserTrack.Tab == state.Tab)
                     {
                         command = browserCommand;
@@ -90,15 +95,31 @@ partial class VapePet
         }
     }
 
+    long BrowserMusicGeneration()
+    {
+        lock (browserMusicLock) return browserMusicGeneration;
+    }
+
+    bool FreshBrowserMusic()
+    {
+        lock (browserMusicLock)
+            return browserTrack != null && Environment.TickCount64 - browserTrack.Received < 5000;
+    }
+
     bool RefreshBrowserMusic()
     {
-        BrowserTrack track;
-        lock (browserMusicLock) track = browserTrack;
+        lock (browserMusicLock)
+        {
+        BrowserTrack track = browserTrack;
         if (track == null || Environment.TickCount64 - track.Received >= 5000)
         {
             if (musicFromBrowser)
             {
+                lock (browserMusicLock) browserCommand = null;
                 musicFromBrowser = false;
+                mediaSession = null; mediaPlaying = false;
+                mediaTitle = mediaArtist = mediaSource = "";
+                mediaPosition = mediaDuration = TimeSpan.Zero;
                 browserCover = null;
                 mediaArtwork?.Dispose();
                 mediaArtwork = null;
@@ -107,6 +128,7 @@ partial class VapePet
         }
 
         musicFromBrowser = true;
+        mediaGenreStyle = 0; mediaIsMusic = true;
         mediaTitle = track.Title;
         mediaArtist = track.Artist ?? "";
         mediaSource = "YandexMusic";
@@ -131,6 +153,7 @@ partial class VapePet
         }
         musicFloat?.Invalidate();
         return true;
+        }
     }
 
     static TimeSpan BrowserMusicTime(double seconds) =>
@@ -140,8 +163,10 @@ partial class VapePet
     {
         if (!musicFromBrowser) return false;
         lock (browserMusicLock)
-            if (browserTrack != null && Environment.TickCount64 - browserTrack.Received < 5000)
-                browserCommand = new BrowserCommand(browserTrack.Tab, action, Math.Clamp(fraction, 0, 1));
-        return true;
+        {
+            if (browserTrack == null || Environment.TickCount64 - browserTrack.Received >= 5000) return false;
+            browserCommand = new BrowserCommand(browserTrack.Tab, action, Math.Clamp(fraction, 0, 1));
+            return true;
+        }
     }
 }

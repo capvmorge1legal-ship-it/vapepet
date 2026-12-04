@@ -19,6 +19,12 @@ partial class VapePet
         public int ReminderMinutes { get; set; } = 60;
         public int Talkativeness { get; set; } = 50;
         public string Birthday { get; set; } = "";
+        public bool MusicLife { get; set; } = true;
+        public bool MusicOutfit { get; set; } = true;
+        public int MusicStyle { get; set; } = 0; // 0 automatic, 1..8 manual
+        public int MusicIntensity { get; set; } = 1;
+        public bool MusicAudio { get; set; }
+        public int MusicSensitivity { get; set; } = 1;
         public bool WeatherReactions { get; set; } = true;
         public bool Phrases { get; set; } = true;
         public bool Reminders { get; set; }

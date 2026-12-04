@@ -272,6 +272,9 @@ partial class VapePet
 
         // --- настройки: структура как в выбранном UI-референсе
         sets.DropDownItems.Add(MenuHeader("Общие"));
+        layoutHotkeyItem = new ToolStripMenuItem("", null, delegate { ConfigureLayoutHotkey(); });
+        RefreshLayoutHotkeyItem();
+        sets.DropDownItems.Add(layoutHotkeyItem);
         ToolStripMenuItem size = Take("Размер") as ToolStripMenuItem;
         if (size != null) { size.Image = Badge("⤢", Color.FromArgb(110, 118, 140)); sets.DropDownItems.Add(size); }
 

@@ -12,6 +12,8 @@ partial class VapePet
     GlobalSystemMediaTransportControlsSession mediaSession;
     string mediaTitle = "", mediaArtist = "", mediaSource = "";
     bool mediaPlaying, mediaBusy;
+    bool mediaIsMusic = true;
+    int mediaGenreStyle;
     Bitmap mediaArtwork;
     TimeSpan mediaPosition, mediaDuration;
     int mediaPollT;
@@ -58,66 +60,68 @@ partial class VapePet
     async void MediaRefresh()
     {
         if (mediaBusy || mediaManager == null) return;
+        long browserGeneration;
+        lock (browserMusicLock)
+        {
+            if (FreshBrowserMusic()) return;
+            browserGeneration = browserMusicGeneration;
+        }
         mediaBusy = true;
+        Bitmap artwork = null;
         try
         {
             var s = FindMediaSession();
             if (s == null)
             {
+                lock (browserMusicLock)
+                {
+                if (FreshBrowserMusic() || browserMusicGeneration != browserGeneration) return;
                 mediaSession = null; mediaTitle = mediaArtist = mediaSource = "";
-                mediaPlaying = false; mediaPosition = mediaDuration = TimeSpan.Zero;
+                mediaPlaying = false; mediaGenreStyle = 0; mediaIsMusic = true; mediaPosition = mediaDuration = TimeSpan.Zero;
                 mediaArtwork?.Dispose(); mediaArtwork = null;
+                }
                 return;
             }
-            mediaSession = s;
-            mediaSource = s.SourceAppUserModelId ?? "";
             var p = await s.TryGetMediaPropertiesAsync();
-            if (musicFromBrowser) return;
-            string title = p?.Title ?? "";
-            string artist = p?.Artist ?? "";
-            if (title != mediaTitle || artist != mediaArtist || p?.Thumbnail == null)
-            {
-                mediaArtwork?.Dispose(); mediaArtwork = null;
-            }
-            mediaTitle = title; mediaArtist = artist;
-            if (p != null)
+            if (FreshBrowserMusic() || BrowserMusicGeneration() != browserGeneration || FindMediaSession() != s) return;
+            if (p?.Thumbnail != null)
             {
                 try
                 {
-                    if (p.Thumbnail != null && mediaArtwork == null)
+                    using (IRandomAccessStreamWithContentType rs = await p.Thumbnail.OpenReadAsync())
                     {
-                        using (IRandomAccessStreamWithContentType rs = await p.Thumbnail.OpenReadAsync())
+                        uint len = (uint)Math.Min(rs.Size, 8 * 1024 * 1024);
+                        using (DataReader dr = new DataReader(rs))
                         {
-                            uint len = (uint)Math.Min(rs.Size, 8 * 1024 * 1024);
-                            using (DataReader dr = new DataReader(rs))
-                            {
-                                await dr.LoadAsync(len);
-                                byte[] data = new byte[len];
-                                dr.ReadBytes(data);
-                                using (MemoryStream ms = new MemoryStream(data))
-                                using (Image im = Image.FromStream(ms))
-                                {
-                                    Bitmap copy = new Bitmap(im);
-                                    Bitmap old = mediaArtwork; mediaArtwork = copy;
-                                    if (old != null) old.Dispose();
-                                }
-                            }
+                            await dr.LoadAsync(len);
+                            byte[] data = new byte[len]; dr.ReadBytes(data);
+                            using (MemoryStream ms = new MemoryStream(data))
+                            using (Image im = Image.FromStream(ms)) artwork = new Bitmap(im);
                         }
                     }
                 }
                 catch { }
             }
+            if (FreshBrowserMusic() || BrowserMusicGeneration() != browserGeneration || FindMediaSession() != s) return;
             var pi = s.GetPlaybackInfo();
-            mediaPlaying = pi != null && pi.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             var tl = s.GetTimelineProperties();
-            if (tl != null)
+            lock (browserMusicLock)
             {
-                mediaPosition = tl.Position - tl.StartTime;
-                mediaDuration = tl.EndTime > tl.StartTime ? tl.EndTime - tl.StartTime : TimeSpan.Zero;
+            if (FreshBrowserMusic() || browserMusicGeneration != browserGeneration) return;
+            mediaSession = s; musicFromBrowser = false;
+            mediaSource = s.SourceAppUserModelId ?? "";
+            mediaPlaying = pi != null && pi.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            string playbackType = pi?.PlaybackType?.ToString();
+            mediaIsMusic = playbackType == null || playbackType == "Music";
+            mediaGenreStyle = MusicGenre(p?.Genres);
+            mediaTitle = p?.Title ?? ""; mediaArtist = p?.Artist ?? "";
+            mediaPosition = tl != null ? tl.Position - tl.StartTime : TimeSpan.Zero;
+            mediaDuration = tl != null && tl.EndTime > tl.StartTime ? tl.EndTime - tl.StartTime : TimeSpan.Zero;
+            mediaArtwork?.Dispose(); mediaArtwork = artwork; artwork = null;
             }
         }
         catch (Exception ex) { GuardLog("медиа: обновление", ex); }
-        finally { mediaBusy = false; }
+        finally { artwork?.Dispose(); mediaBusy = false; }
     }
 
     bool MediaIsYandex

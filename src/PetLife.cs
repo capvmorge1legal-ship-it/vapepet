@@ -159,6 +159,32 @@ partial class VapePet
             MakeToggle(item);
             items.Add(item);
         }
+        Toggle("Музыкальная жизнь", petOptions.MusicLife, value => petOptions.MusicLife = value);
+        Toggle("Музыкальный наряд", petOptions.MusicOutfit, value => petOptions.MusicOutfit = value);
+        Toggle("Реакция на звук · системный микс Windows", petOptions.MusicAudio, value => petOptions.MusicAudio = value);
+        void Choices(string label, string[] options, int current, Action<int> set)
+        {
+            var menu = new ToolStripMenuItem(label);
+            for (int i = 0; i < options.Length; i++)
+            {
+                int choice = i;
+                var item = new ToolStripMenuItem(options[i]) { Checked = current == i };
+                item.Click += delegate
+                {
+                    set(choice);
+                    foreach (ToolStripMenuItem sibling in menu.DropDownItems) sibling.Checked = sibling == item;
+                    SavePetOptions();
+                };
+                menu.DropDownItems.Add(item);
+            }
+            items.Add(menu);
+        }
+        Choices("Стиль музыки", new[] { "Авто", "Chill / Lo-fi", "Hip-hop / Rap", "Rock / Metal", "Electronic / Phonk", "Pop / Dance", "Jazz / Soul", "Ambient", "Neutral" },
+            petOptions.MusicStyle is >= 0 and <= 8 ? petOptions.MusicStyle : 0, value => petOptions.MusicStyle = value);
+        Choices("Активность музыки", new[] { "Спокойно", "Обычно", "Активно" },
+            petOptions.MusicIntensity is >= 0 and <= 2 ? petOptions.MusicIntensity : 1, value => petOptions.MusicIntensity = value);
+        Choices("Чувствительность к звуку", new[] { "Низкая", "Обычная", "Высокая" },
+            petOptions.MusicSensitivity is >= 0 and <= 2 ? petOptions.MusicSensitivity : 1, value => petOptions.MusicSensitivity = value);
         Toggle("Погодные реакции", petOptions.WeatherReactions, value => petOptions.WeatherReactions = value);
         Toggle("Фразы", petOptions.Phrases, value => petOptions.Phrases = value);
         Toggle("Напоминания", petOptions.Reminders, value => { petOptions.Reminders = value; nextPetReminder = 0; });
