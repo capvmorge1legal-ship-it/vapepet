@@ -56,8 +56,13 @@ internal sealed class AliveMemory(string path)
         {
             using var stream = File.OpenRead(file);
             if (stream.Length is <= 0 or > MaxBytes) return null;
-            AliveMemoryData data = JsonSerializer.Deserialize<AliveMemoryData>(stream);
-            unsupported = data?.Version > Version;
+            using var json = JsonDocument.Parse(stream);
+            JsonElement root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            unsupported = root.TryGetProperty(nameof(AliveMemoryData.Version), out JsonElement schema) &&
+                (schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out int version) || version > Version);
+            if (unsupported) return null;
+            AliveMemoryData data = root.Deserialize<AliveMemoryData>();
             if (data?.Version != Version || data.Preferences is not { Length: 6 } || data.Completed < 0 ||
                 data.Feedback < 0 || !Unit(data.Energy) || !Unit(data.Joy) || !Unit(data.Curiosity) || !Unit(data.Calm))
                 return null;

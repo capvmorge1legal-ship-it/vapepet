@@ -207,7 +207,7 @@ internal static class AliveHeadless
             Run("Memory refuses to overwrite a newer schema", () =>
             {
                 string path = Path.Combine(directory, "newer.json");
-                const string future = "{\"Version\":999,\"Completed\":42}";
+                const string future = "{\"Version\":999,\"Completed\":{\"session\":42},\"Preferences\":{\"walk\":1}}";
                 File.WriteAllText(path, future);
                 var memory = new AliveMemory(path);
                 Require(memory.Load() == null && memory.Status == "UnsupportedVersion", "newer schema read was not flagged");

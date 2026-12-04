@@ -205,7 +205,7 @@ partial class VapePet
         hudRect = ri;
     }
 
-    // ПРОФИЛЬ: создайте файл %APPDATA%\VapePet_profile.flag — раз в 10 с пишет время по этапам в VapePet_profile.log
+    // Диагностика времени записи кадров включается файлом VapePet_profile.flag в профиле.
     static readonly Lazy<bool> ProfileTiming = new(() => File.Exists(Rc2Profile.DataPath("VapePet_profile.flag")));
     static bool prof => ProfileTiming.Value;
     long[] profT = new long[6]; int profN;
@@ -215,7 +215,7 @@ partial class VapePet
         if (++profN < 300) return;
         double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency / profN;
         string line = DateTime.Now.ToString("HH:mm:ss") + " мс/кадр: логика " + (profT[0] * k).ToString("0.00") + ", котик " + (profT[1] * k).ToString("0.00") + ", панель+слой " + (profT[2] * k).ToString("0.00") + ", вывод " + (profT[3] * k).ToString("0.00") + ", окно " + Width + "x" + Height + "\r\n";
-        try { File.AppendAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VapePet_profile.log"), line, Encoding.UTF8); } catch { }
+        try { File.AppendAllText(Rc2Profile.DataPath("VapePet_profile.log"), line, Encoding.UTF8); } catch { }
         profN = 0; for (int i = 0; i < profT.Length; i++) profT[i] = 0;
     }
 
