@@ -256,6 +256,7 @@ internal static class AliveHeadless
             });
             Run("VP-011 PCM frequency bands and silence", TestPcm);
             Run("VP-011 PCM beat detection and tempo", TestPcmBeat);
+            Run("VP-011 batched PCM uses one stable timestamp per onset", TestBatchedOnset);
             Run("Headless validation rejects relative, non-report and extra arguments", () =>
             {
                 Require(!TryReportPath(new[] { TestSwitch, "relative.json" }, out _) &&
@@ -349,6 +350,24 @@ internal static class AliveHeadless
         Require(beats is >= 9 and <= 12, $"unexpected detected beat count {beats}");
         Require(Math.Abs(frame.Bpm - 120) < 5 && frame.TempoConfidence > .7f,
             $"PCM tempo {frame.Bpm:0.0}, confidence {frame.TempoConfidence:0.00}");
+    }
+
+    static unsafe void TestBatchedOnset()
+    {
+        long now = 1000;
+        var analyzer = PcmAnalyzer(() => now);
+        Span<short> pcm = stackalloc short[Samples * 8];
+        pcm.Clear();
+        for (int i = Samples * 5; i < Samples * 7; i++)
+            pcm[i] = (short)(16000 * Math.Sin(Math.Tau * 80 * i / PcmRate));
+        fixed (short* pointer = pcm) analyzer.Add((IntPtr)pointer, pcm.Length);
+        Require(analyzer.TryRead(out MusicAudioFrame first) && first.BeatTime == now, "batched onset did not report current capture time");
+        for (int i = 0; i < 10; i++)
+        {
+            now += 10;
+            MusicAudioFrame silent = PcmWindow(analyzer, 0, 0);
+            Require(silent.BeatTime == first.BeatTime, $"silence manufactured a new onset at {silent.BeatTime}");
+        }
     }
 
     static Simulation Simulate(int seed)

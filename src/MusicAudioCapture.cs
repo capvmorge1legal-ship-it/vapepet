@@ -210,7 +210,7 @@ internal sealed class MusicAudioCapture
         int samples, skip;
         float fullPower, bassPower, midPower, highPower;
         float baseline, previous, activity;
-        long lastBeat, windowTime;
+        long lastBeat, publishedBeat, windowTime;
         float beatStrength;
         MusicAudioFrame pending;
 
@@ -249,7 +249,7 @@ internal sealed class MusicAudioCapture
             skip = samples = 0;
             fullPower = bassPower = midPower = highPower = 0;
             previous = baseline = activity = beatStrength = 0;
-            lastBeat = windowTime = 0;
+            lastBeat = publishedBeat = windowTime = 0;
             pending = default;
             tempo.Reset();
         }
@@ -304,7 +304,7 @@ internal sealed class MusicAudioCapture
             float rise = Math.Max(0, signal - previous);
             float floor = Math.Max(.004f, baseline);
             long now = clock();
-            if (windowTime == 0 || Math.Abs(now - windowTime) > 250)
+            if (windowTime == 0 || now - windowTime > 250)
                 windowTime = now;
             else
                 windowTime += 25; // 40 analysis windows per second, including batched WASAPI packets.
@@ -312,6 +312,7 @@ internal sealed class MusicAudioCapture
                 (lastBeat == 0 || windowTime - lastBeat >= 175))
             {
                 lastBeat = windowTime;
+                publishedBeat = now;
                 beatStrength = Math.Clamp(rise / floor, .20f, 1f);
                 tempo.Observe(windowTime);
             }
@@ -321,7 +322,7 @@ internal sealed class MusicAudioCapture
             activity += (drive - activity) * (drive > activity ? .14f : .03f);
             MusicTempoFrame estimate = tempo.Read(windowTime);
             pending = new MusicAudioFrame(now, energy >= SilenceFloor ? energy : 0,
-                bass, mid, treble, activity, Math.Min(now, lastBeat), beatStrength, estimate.Bpm, estimate.Confidence);
+                bass, mid, treble, activity, publishedBeat, beatStrength, estimate.Bpm, estimate.Confidence);
             samples = 0;
             fullPower = bassPower = midPower = highPower = 0;
         }
