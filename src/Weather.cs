@@ -80,18 +80,21 @@ partial class VapePet
                 if (k == "floating_widgets") floatingWidgets = val != "0";
                 if (k == "music_widget") musicWidgetShow = val != "0";
                 if (k == "quick_widget") quickWidgetShow = val != "0";
+                if (k == "alive_widget") aliveWidgetShow = val == "1";
+                if (k == "alive_widget_expanded") aliveWidgetExpanded = val == "1";
                 if (k == "widgets_ui_333") widgetUiMigrated333 = val == "1";
                 if (k == "widget_weather") weatherWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_info") infoWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_music") musicWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_quick") quickWidgetPos = ParseWidgetPoint(val);
+                if (k == "widget_alive") aliveWidgetPos = ParseWidgetPoint(val);
                 if (k == "widget_shared_width" && int.TryParse(val, out v)) sharedWidgetWidth = Math.Clamp(v, 205, 420);
                 if (k == "widget_row_position") widgetRowPosition = ParseWidgetPoint(val);
                 if (k == "widget_row_pinned") widgetRowPinned = val == "1";
                 if (k == "widget_row_vertical") widgetRowVertical = val == "1";
                 if (k == "widget_pinned")
                     foreach (string id in val.Split(','))
-                        if (id == "weather" || id == "info" || id == "music" || id == "quick") pinnedWidgets.Add(id);
+                        if (id == "weather" || id == "info" || id == "music" || id == "quick" || id == "alive") pinnedWidgets.Add(id);
                 if (k == "widget_weather_size") weatherWidgetSize = ParseWidgetSize(val);
                 if (k == "widget_info_size") infoWidgetSize = ParseWidgetSize(val);
                 if (k == "widget_music_size") musicWidgetSize = ParseWidgetSize(val);
@@ -141,11 +144,14 @@ partial class VapePet
             sl.Add("floating_widgets=" + (floatingWidgets ? "1" : "0"));
             sl.Add("music_widget=" + (musicWidgetShow ? "1" : "0"));
             sl.Add("quick_widget=" + (quickWidgetShow ? "1" : "0"));
+            sl.Add("alive_widget=" + (aliveWidgetShow ? "1" : "0"));
+            sl.Add("alive_widget_expanded=" + (aliveWidgetExpanded ? "1" : "0"));
             sl.Add("widgets_ui_333=" + (widgetUiMigrated333 ? "1" : "0"));
             sl.Add("widget_weather=" + WidgetPoint(weatherWidgetPos));
             sl.Add("widget_info=" + WidgetPoint(infoWidgetPos));
             sl.Add("widget_music=" + WidgetPoint(musicWidgetPos));
             sl.Add("widget_quick=" + WidgetPoint(quickWidgetPos));
+            sl.Add("widget_alive=" + WidgetPoint(aliveWidgetPos));
             sl.Add("widget_shared_width=" + sharedWidgetWidth);
             sl.Add("widget_row_position=" + WidgetPoint(widgetRowPosition));
             sl.Add("widget_row_pinned=" + (widgetRowPinned ? "1" : "0"));
@@ -156,7 +162,7 @@ partial class VapePet
             sl.Add("widget_music_size=" + WidgetSize(musicWidgetSize));
             sl.Add("widget_quick_size=" + WidgetSize(quickWidgetSize));
             sl.Add("clip=" + (clipOn ? "1" : "0")); sl.Add("smartclip=" + (smartClip ? "1" : "0")); sl.Add("bigseen=" + (bigSeen ? "1" : "0")); sl.Add("ms_token=" + Seal(msToken)); sl.Add("net=" + (netWatch ? "1" : "0")); sl.Add("netspeed=" + (netShowSpeed ? "1" : "0"));
-            sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + AppVersion);
+            sl.Add("autoupd=" + (autoUpdate ? "1" : "0")); sl.Add("hidefs=" + (hideInFullscreen ? "1" : "0")); sl.Add("monitor=" + petMonitor); sl.Add("corner=" + (petLeft ? "left" : "right")); sl.Add("ver=" + ReleaseUpdate.Current);
             sl.Add("links=1");
             foreach (string[] l in links) sl.Add("link=" + l[0].Replace("|", "/") + "|" + l[1]);
             sl.Add("layout_hotkey=" + ((int)layoutHotkey).ToString(CultureInfo.InvariantCulture));

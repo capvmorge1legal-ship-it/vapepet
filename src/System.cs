@@ -70,136 +70,91 @@ partial class VapePet
 
     // ================= обновления с GitHub =================
     public const string AppVersion = "4.0.0";
-    const string UpdateRepo = "capvmorge1legal-ship-it/vapepet";
     bool autoUpdate = true, updBusy, updSaid; string savedVer = "";
     const int UpdEvery = 30 * 60 * 60 * 6;      // раз в 6 часов (30 кадров в секунду)
     int updTick = UpdEvery - 30 * 120, updStart;   // первая проверка через 2 минуты после запуска
 
     void UpdateTick()
     {
-        if (Rc2Profile.Active) return;
         if (!updSaid && ++updStart > 30 * 8)
         {
             updSaid = true;
-            if (savedVer.Length > 0 && savedVer != AppVersion) { LifeSay("Я обновился до версии " + AppVersion + "!"); SaveSettings(); }
-            else if (savedVer.Length == 0 || keysPlain) SaveSettings();   // заодно зашифровать ключи, сохранённые старой версией
+            if (ReleaseUpdate.StartupNotice == "rollback")
+                LifeSay("Не удалось обновиться. Предыдущая версия восстановлена.");
+            else if (ReleaseUpdate.StartupNotice == "updated")
+                LifeSay("Версия " + ReleaseUpdate.Current +
+                    (ReleaseUpdate.Current.IsCandidate ? " установлена. Для Яндекс Музыки нужно расширение 1.0.4 или новее." : " установлена."));
+            else if (savedVer.Length > 0 && savedVer != ReleaseUpdate.Current.ToString())
+                LifeSay("Я обновился до версии " + ReleaseUpdate.Current + "!");
+            if (savedVer != ReleaseUpdate.Current.ToString() || keysPlain) SaveSettings();
         }
         if (++updTick < UpdEvery) return;
         updTick = 0;
         if (autoUpdate) CheckUpdate(false);
     }
 
-    static bool RunningAsExe { get { return !Path.GetFileName(Application.ExecutablePath).StartsWith("powershell", StringComparison.OrdinalIgnoreCase); } }
-
-    static string GitHubReleaseJson()
-    {
-        string url = "https://api.github.com/repos/" + UpdateRepo + "/releases/latest";
-        try { return HttpT(url, 15000, Encoding.UTF8); }
-        catch (Exception webError)
-        {
-            string jsonFile = Path.Combine(Path.GetTempPath(), "VapePet-release-" + Guid.NewGuid().ToString("N") + ".json");
-            try
-            {
-                System.Diagnostics.ProcessStartInfo ci = new System.Diagnostics.ProcessStartInfo("curl.exe");
-                ci.UseShellExecute = false;
-                ci.CreateNoWindow = true;
-                ci.ArgumentList.Add("-fsSL");
-                ci.ArgumentList.Add("--retry");
-                ci.ArgumentList.Add("3");
-                ci.ArgumentList.Add("--connect-timeout");
-                ci.ArgumentList.Add("15");
-                ci.ArgumentList.Add("--max-time");
-                ci.ArgumentList.Add("90");
-                ci.ArgumentList.Add("-A");
-                ci.ArgumentList.Add("VapePet/" + AppVersion);
-                ci.ArgumentList.Add("-H");
-                ci.ArgumentList.Add("Accept: application/vnd.github+json");
-                ci.ArgumentList.Add("-o");
-                ci.ArgumentList.Add(jsonFile);
-                ci.ArgumentList.Add(url);
-                using (System.Diagnostics.Process cp = System.Diagnostics.Process.Start(ci))
-                {
-                    if (!cp.WaitForExit(100000) || cp.ExitCode != 0 || !File.Exists(jsonFile))
-                        throw new Exception("curl не получил ответ GitHub");
-                }
-                string json = File.ReadAllText(jsonFile, Encoding.UTF8);
-                if (json.Length < 100) throw new Exception("GitHub вернул пустой ответ");
-                return json;
-            }
-            catch (Exception curlError)
-            {
-                throw new Exception("GitHub недоступен: " + webError.Message + "; " + curlError.Message, curlError);
-            }
-            finally
-            {
-                try { if (File.Exists(jsonFile)) File.Delete(jsonFile); } catch { }
-            }
-        }
-    }
+    static bool RunningAsExe => string.Equals(Environment.ProcessPath, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(Path.GetFileName(Application.ExecutablePath), "VapePet.exe", StringComparison.OrdinalIgnoreCase);
 
     void CheckUpdate(bool manual)
     {
-        if (Rc2Profile.Active) return;
         if (updBusy) return;
-        if (!RunningAsExe) { if (manual) LifeSay("Обновляюсь только из VapePet.exe"); return; }
+        if (!RunningAsExe) { if (manual) LifeSay("Обновление доступно из VapePet.exe"); return; }
         updBusy = true;
-        if (manual) LifeSay("Проверяю обновления…");
-        Thread t = new Thread(delegate ()
+        string channel = ReleaseUpdate.Current.IsCandidate ? "RC" : "Stable";
+        if (manual) LifeSay("Проверяю обновления " + channel + "…");
+        string executable = Application.ExecutablePath;
+        void OnUi(Action action) { try { BeginInvoke(action); } catch (InvalidOperationException) { } }
+        _ = System.Threading.Tasks.Task.Run(async () =>
         {
-            string err = null, newVer = null, file = null;
+            ReleaseUpdate.Stage stage = null;
             try
             {
-                string j = GitHubReleaseJson();
-                Match mv = Regex.Match(j, "\"tag_name\"\\s*:\\s*\"v?([0-9][0-9.]*)\"");
-                Match mu = Regex.Match(j, "\"browser_download_url\"\\s*:\\s*\"([^\"]*/VapePet\\.exe)\"");
-                if (mv.Success && mu.Success && new Version(mv.Groups[1].Value) > new Version(AppVersion))
+                var release = await ReleaseUpdate.FindAsync();
+                if (release != null)
+                    stage = await ReleaseUpdate.PrepareAsync(release, executable, message => OnUi(() => LifeSay(message)));
+                OnUi(() =>
                 {
-                    newVer = mv.Groups[1].Value;
-                    file = Path.Combine(Path.GetTempPath(), "VapePet-" + newVer + ".exe");
-                    try { using (WebClient wc = new WebClient()) { wc.Headers["User-Agent"] = "VapePet/" + AppVersion; wc.DownloadFile(mu.Groups[1].Value, file); } }
-                    catch
+                    if (stage == null)
                     {
-                        // через некоторые VPN .NET не может скачать с GitHub, а curl из Windows может
-                        System.Diagnostics.ProcessStartInfo ci = new System.Diagnostics.ProcessStartInfo("curl.exe", "-sSL --max-time 900 -o \"" + file + "\" \"" + mu.Groups[1].Value + "\"");
-                        ci.UseShellExecute = false; ci.CreateNoWindow = true;
-                        using (System.Diagnostics.Process cp = System.Diagnostics.Process.Start(ci)) { if (!cp.WaitForExit(960000) || cp.ExitCode != 0 || !File.Exists(file)) throw new Exception("не удалось скачать обновление"); }
+                        updBusy = false;
+                        if (manual) LifeSay("Установлена последняя версия " + channel + " " + ReleaseUpdate.Current);
+                        return;
                     }
-                    byte[] head = new byte[2];
-                    using (FileStream fs = File.OpenRead(file)) { if (fs.Length < 100000 || fs.Read(head, 0, 2) != 2 || head[0] != (byte)'M' || head[1] != (byte)'Z') throw new Exception("скачанный файл повреждён"); }
-                }
-            }
-            catch (Exception ex) { err = ex.Message; }
-            try
-            {
-                BeginInvoke((Action)delegate
-                {
-                    updBusy = false;
-                    if (err != null) { GuardLog("обновление: " + err, null); if (manual) LifeSay("Не получилось проверить обновления"); return; }
-                    if (newVer == null) { if (manual) LifeSay("У меня последняя версия " + AppVersion); return; }
-                    ApplyUpdate(file, newVer);
+                    ApplyUpdate(stage, release.Version);
                 });
             }
-            catch { }
+            catch (Exception ex)
+            {
+                OnUi(() =>
+                {
+                    updBusy = false;
+                    GuardLog("обновление", ex);
+                    if (manual) LifeSay(ex is InvalidDataException ? ex.Message : "Не удалось получить обновление из GitHub или записать EXE.");
+                });
+            }
         });
-        t.IsBackground = true; t.Start();
     }
 
-    void ApplyUpdate(string file, string ver)
+    void ApplyUpdate(ReleaseUpdate.Stage stage, ReleaseVersion version)
     {
-        if (Rc2Profile.Active) return;
-        string exe = Application.ExecutablePath;
-        string dir = Path.GetDirectoryName(exe);
-        string ps = "Wait-Process -Id " + System.Diagnostics.Process.GetCurrentProcess().Id + " -Timeout 20 -ErrorAction SilentlyContinue; " +
-                    "Copy-Item -LiteralPath '" + exe.Replace("'", "''") + "' -Destination '" + Path.Combine(dir, "VapePet-prev.exe").Replace("'", "''") + "' -Force; " +
-                    "Move-Item -LiteralPath '" + file.Replace("'", "''") + "' -Destination '" + exe.Replace("'", "''") + "' -Force; " +
-                    "Unblock-File -LiteralPath '" + exe.Replace("'", "''") + "'; Start-Process -FilePath '" + exe.Replace("'", "''") + "' -WorkingDirectory '" + dir.Replace("'", "''") + "'";
-        System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"" + ps.Replace("\"", "\\\"") + "\"");
-        psi.CreateNoWindow = true; psi.UseShellExecute = false; psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
-        LifeSay("Нашёл версию " + ver + ", обновляюсь…");
-        SaveSettings();
-        System.Diagnostics.Process.Start(psi);
-        restarting = true;
-        try { timer.Stop(); FreeDib(); } catch { }
-        Application.Exit();
+        try
+        {
+            LifeSay("Обновляюсь до " + version + " и перезапускаюсь…");
+            SaveSettings();
+            ReleaseUpdate.BeginReplacement(stage, Rc2Profile.DirectoryPath, () =>
+            {
+                restarting = true;
+                try { timer.Stop(); FreeDib(); } catch { }
+                Application.Exit();
+            });
+        }
+        catch (Exception ex)
+        {
+            updBusy = false;
+            ReleaseUpdate.RemoveStage(stage.Path);
+            GuardLog("помощник обновления", ex);
+            LifeSay("Не удалось запустить обновление. Текущая версия сохранена.");
+        }
     }
 }

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Настройки расширения VapePet</title></head>
+<body>
+  <h1>VapePet — Яндекс Музыка</h1>
+  <p>Откройте локальный файл <code>VapePet_music_bridge.key</code> и вставьте его содержимое ниже.</p>
+  <p>Ищите файл в активном профиле RC. Если там его нет, проверьте <code>%APPDATA%</code>.</p>
+  <form>
+    <label for="key">Ключ локального подключения</label>
+    <input id="key" type="password" size="66" maxlength="64" required
+      pattern="[0-9A-Fa-f]{64}" autocomplete="off" spellcheck="false">
+    <button>Сохранить</button>
+  </form>
+  <p id="status" role="status"></p>
+  <script src="options.js"></script>
+</body>
+</html>

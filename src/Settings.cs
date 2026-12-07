@@ -39,19 +39,22 @@ partial class VapePet
             Application.EnableVisualStyles();
             using (VapePet p = new VapePet(96f, preview: true))
             {
-                p.OpenSettings(null);
-                Application.DoEvents();
-                SettingsWin f = p.settingsWin;
-                if (f == null) return 2;
-                f.Refresh(); Application.DoEvents();
-                using (Bitmap bmp = new Bitmap(f.ClientSize.Width, f.ClientSize.Height, PixelFormat.Format32bppArgb))
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                void Render(string target, float scale, int logicalHeight)
                 {
+                    using SettingsWin f = new SettingsWin(p, scale, (int)Math.Round(logicalHeight * scale));
+                    f.CreateControl();
+                    f.Layout2();
+                    using Bitmap bmp = new Bitmap(f.ClientSize.Width, f.ClientSize.Height, PixelFormat.Format32bppArgb);
                     f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.ClientSize));
-                    string dir = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                    bmp.Save(path, ImageFormat.Png);
+                    bmp.Save(target, ImageFormat.Png);
                 }
-                f.Close();
+                Render(path, 1f, 824);
+                string stem = Path.Combine(dir ?? "", Path.GetFileNameWithoutExtension(path));
+                Render(stem + "-100.png", 1.00f, 560);
+                Render(stem + "-125.png", 1.25f, 560);
+                Render(stem + "-150.png", 1.50f, 560);
             }
             return File.Exists(path) ? 0 : 3;
         }
@@ -83,13 +86,13 @@ partial class VapePet
         readonly Font fText, fHead, fTitle, fSmall, fTab;
         readonly Image bannerArt, mascotArt;
         List<STab> tabs = new List<STab>();
-        int cur, scroll, hoverRow = -1, hoverChoice = -1, hoverTab = -1, contentH;
+        int cur, scroll, sideScroll, hoverRow = -1, hoverChoice = -1, hoverTab = -1, contentH;
         readonly System.Windows.Forms.Timer refreshT = new System.Windows.Forms.Timer();
 
-        public SettingsWin(VapePet owner)
+        public SettingsWin(VapePet owner, float? previewScale = null, int? previewHeight = null)
         {
             p = owner;
-            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) s = Math.Min(g.DpiX / 96f, Math.Min(Screen.PrimaryScreen.WorkingArea.Width / 920f, Screen.PrimaryScreen.WorkingArea.Height / 828f));
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) s = previewScale ?? Math.Min(g.DpiX / 96f, Math.Min(Screen.PrimaryScreen.WorkingArea.Width / 920f, Screen.PrimaryScreen.WorkingArea.Height / 828f));
             Text = "Настройки VapePet";
             FormBorderStyle = FormBorderStyle.None; MaximizeBox = false; MinimizeBox = true; ShowInTaskbar = true;
             StartPosition = FormStartPosition.CenterScreen; TopMost = true; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None;
@@ -98,7 +101,7 @@ partial class VapePet
             fText = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel); fHead = new Font("Segoe UI Semibold", S(11), FontStyle.Bold, GraphicsUnit.Pixel); fTitle = new Font("Segoe UI Semibold", S(22), FontStyle.Bold, GraphicsUnit.Pixel);
             fSmall = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel); fTab = new Font("Segoe UI Semibold", S(17), FontStyle.Regular, GraphicsUnit.Pixel);
             bannerArt = LoadUiAsset("banner"); mascotArt = LoadUiAsset("mascot");
-            ClientSize = new Size(S(906), S(824));
+            ClientSize = new Size(S(906), previewHeight ?? S(824));
             refreshT.Interval = 800; refreshT.Tick += delegate { Rebuild(); };
             KeyDown += delegate (object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
             Rebuild();
@@ -160,6 +163,12 @@ partial class VapePet
         {
             Rebuild();
             if (name != null) for (int i = 0; i < tabs.Count; i++) if (tabs[i].Name.StartsWith(name)) { cur = i; scroll = 0; }
+            if (cur < tabs.Count)
+            {
+                int top = SideTop + cur * SidePitch, bottom = top + SideRowHeight;
+                if (top - sideScroll < TitleH + S(4)) sideScroll = top - TitleH - S(4);
+                if (bottom - sideScroll > SideViewportBottom) sideScroll = bottom - SideViewportBottom;
+            }
             Layout2(); Invalidate();
             if (!Visible) Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
@@ -208,7 +217,7 @@ partial class VapePet
                 {
                     string name = Clean(it.Text).Trim();
                     t = GetTab(name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase) ? "Обновления" : name);
-                    if (name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase)) { SRow v = new SRow(); v.Kind = 4; v.Text = Rc2Profile.Active ? "VapePet " + AppVersion + " ALIVE RC2 Integrated · отдельный профиль" : "Установлена версия " + AppVersion + ". Новые версии ставятся сами из GitHub (не чаще раза в 6 часов)."; t.Rows.Add(v); }
+                    if (name.StartsWith("Версия", StringComparison.OrdinalIgnoreCase)) { SRow v = new SRow(); v.Kind = 4; v.Text = "VapePet " + ReleaseUpdate.Current + (ReleaseUpdate.Current.IsCandidate ? " · канал RC · отдельный профиль" : " · канал Stable"); t.Rows.Add(v); }
                     continue;
                 }
                 if (t == null) t = GetTab("Общие");
@@ -308,7 +317,7 @@ partial class VapePet
 
             int y1 = HomeViewTop, pad = S(18);
             SRow size = RowStarts("Размер"), mon = RowStarts("Монитор"), corner = RowStarts("Угол"), fright = RowStarts("Пуглив");
-            SRow panel = RowStarts("Сеть и курсы"), weather = RowStarts("Погода"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), floats = RowStarts("Свободные");
+            SRow panel = RowStarts("Сеть и курсы"), weather = RowStarts("Погода"), music = RowStarts("Музыка"), quick = RowStarts("Быстрые"), alive = RowStarts("ALIVE Monitor"), floats = RowStarts("Свободные");
 
             if (size != null)
             {
@@ -353,7 +362,7 @@ partial class VapePet
 
             int y3 = HomeWidgetsTop;
             List<SRow> wr = new List<SRow>();
-            if (weather != null) wr.Add(weather); if (panel != null) wr.Add(panel); if (music != null) wr.Add(music); if (quick != null) wr.Add(quick); if (floats != null) wr.Add(floats);
+            if (weather != null) wr.Add(weather); if (panel != null) wr.Add(panel); if (music != null) wr.Add(music); if (quick != null) wr.Add(quick); if (alive != null) wr.Add(alive); if (floats != null) wr.Add(floats);
             for (int i = 0; i < wr.Count; i++)
             {
                 int col = i % 4, row = i / 4;
@@ -361,46 +370,71 @@ partial class VapePet
             }
 
             contentH = y3 + S(262);
-            scroll = 0;
         }
 
-        void Layout2()
+        int SideViewportBottom => ClientSize.Height - S(42);
+        int SidePitch => SidebarPitch(ClientSize.Height, s, tabs.Count);
+        int SideTop => TitleH + (SidePitch == S(51) ? S(28) : S(10));
+        int SideRowHeight => SidePitch - S(4);
+        int SideMaxScroll => Math.Max(0, SideTop + tabs.Count * SidePitch - SideViewportBottom);
+
+        internal static int SidebarPitch(int clientHeight, float scale, int tabCount)
         {
-            int y = TitleH + S(28);
-            for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(16), y, SideW - S(28), S(47)); y += S(51); }
+            int Scale(int value) => (int)Math.Round(value * scale);
+            int bottom = clientHeight - Scale(42);
+            if (tabCount == 0 || Scale(56) + Scale(28) + tabCount * Scale(51) <= bottom) return Scale(51);
+            return Math.Clamp((bottom - Scale(56) - Scale(10)) / tabCount, Scale(37), Scale(50));
+        }
+
+        internal static int SidebarArtworkHeight(int clientHeight, float scale, int tabCount, int sideScroll)
+        {
+            int Scale(int value) => (int)Math.Round(value * scale);
+            int pitch = SidebarPitch(clientHeight, scale, tabCount);
+            int listBottom = Scale(56) + (pitch == Scale(51) ? Scale(28) : Scale(10)) + tabCount * pitch - sideScroll;
+            int top = Math.Max(clientHeight - Scale(307), listBottom + Scale(8));
+            return Math.Max(0, clientHeight - Scale(48) - top);
+        }
+
+        internal void Layout2()
+        {
+            sideScroll = Math.Clamp(sideScroll, 0, SideMaxScroll);
+            int y = SideTop - sideScroll;
+            for (int i = 0; i < tabs.Count; i++) { tabs[i].R = new Rectangle(S(16), y, SideW - S(28), SideRowHeight); y += SidePitch; }
             if (cur >= tabs.Count) return;
             int x0 = SideW + S(12), w = ClientSize.Width - x0 - S(17);
-            if (HomeTab) { LayoutHome(x0, w); return; }
-            y = TitleH + S(100);
-            foreach (SRow r in tabs[cur].Rows)
+            if (HomeTab) LayoutHome(x0, w);
+            else
             {
-                int h;
-                switch (r.Kind)
+                y = TitleH + S(100);
+                foreach (SRow r in tabs[cur].Rows)
                 {
-                    case 0: h = S(34); break;
-                    case 4: h = TextRenderer.MeasureText(r.Text, fSmall, new Size(w, 1000), TextFormatFlags.WordBreak).Height + S(14); break;
-                    case 2:
-                        {
-                            r.ChoiceR.Clear();
-                            int cx = x0 + S(16), cy = y + S(38);
-                            foreach (ToolStripMenuItem c in r.Choices)
+                    int h;
+                    switch (r.Kind)
+                    {
+                        case 0: h = S(34); break;
+                        case 4: h = TextRenderer.MeasureText(r.Text, fSmall, new Size(w, 1000), TextFormatFlags.WordBreak).Height + S(14); break;
+                        case 2:
                             {
-                                int cw = TextRenderer.MeasureText(Clean(c.Text), fText).Width + S(28);
-                                if (cx + cw > x0 + w - S(12)) { cx = x0 + S(16); cy += S(40); }
-                                r.ChoiceR.Add(new Rectangle(cx, cy, cw, S(32)));
-                                cx += cw + S(8);
+                                r.ChoiceR.Clear();
+                                int cx = x0 + S(16), cy = y + S(38);
+                                foreach (ToolStripMenuItem c in r.Choices)
+                                {
+                                    int cw = TextRenderer.MeasureText(Clean(c.Text), fText).Width + S(28);
+                                    if (cx + cw > x0 + w - S(12)) { cx = x0 + S(16); cy += S(40); }
+                                    r.ChoiceR.Add(new Rectangle(cx, cy, cw, S(32)));
+                                    cx += cw + S(8);
+                                }
+                                h = cy + S(32) + S(14) - y;
+                                break;
                             }
-                            h = cy + S(32) + S(14) - y;
-                            break;
-                        }
-                    default: h = S(56); break;
+                        default: h = S(56); break;
+                    }
+                    r.R = new Rectangle(x0, y, w, h);
+                    y += h + (r.Kind == 0 ? 0 : S(8));
                 }
-                r.R = new Rectangle(x0, y, w, h);
-                y += h + (r.Kind == 0 ? 0 : S(8));
+                contentH = y + S(20);
             }
-            contentH = y + S(20);
-            int maxScroll = Math.Max(0, contentH - ClientSize.Height);
-            if (scroll > maxScroll) scroll = maxScroll;
+            scroll = Math.Clamp(scroll, 0, Math.Max(0, contentH - ClientSize.Height));
         }
 
         // ---------- мышь ----------
@@ -416,7 +450,8 @@ partial class VapePet
         {
             base.OnMouseMove(e);
             int ht = -1, hr = -1, hc = -1;
-            for (int i = 0; i < tabs.Count; i++) if (tabs[i].R.Contains(e.Location)) ht = i;
+            if (e.X < SideW && e.Y >= TitleH && e.Y < SideViewportBottom)
+                for (int i = 0; i < tabs.Count; i++) if (tabs[i].R.Contains(e.Location)) ht = i;
             if (cur < tabs.Count && e.X >= SideW)
             {
                 Point c = Content(e.Location);
@@ -462,9 +497,16 @@ partial class VapePet
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            if (HomeTab) return;
-            int maxScroll = Math.Max(0, contentH - ClientSize.Height);
-            scroll = Math.Max(0, Math.Min(maxScroll, scroll - e.Delta / 2));
+            if (e.X < SideW)
+            {
+                sideScroll = Math.Clamp(sideScroll - e.Delta / 2, 0, SideMaxScroll);
+                Layout2();
+            }
+            else
+            {
+                int maxScroll = Math.Max(0, contentH - ClientSize.Height);
+                scroll = Math.Clamp(scroll - e.Delta / 2, 0, maxScroll);
+            }
             Invalidate();
         }
 
@@ -510,6 +552,8 @@ partial class VapePet
             using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, TitleH, SideW, ClientSize.Height - TitleH), Color.FromArgb(22, 30, 45), Side, 90f)) g.FillRectangle(b, 0, TitleH, SideW, ClientSize.Height - TitleH);
             using (Pen pen = new Pen(Color.FromArgb(90, 35, 205, 200))) g.DrawLine(pen, SideW, TitleH, SideW, ClientSize.Height);
 
+            GraphicsState tabsClip = g.Save();
+            g.SetClip(new Rectangle(0, TitleH, SideW, Math.Max(0, SideViewportBottom - TitleH)));
             for (int i = 0; i < tabs.Count; i++)
             {
                 STab t = tabs[i]; bool on = i == cur, hot = i == hoverTab;
@@ -520,22 +564,24 @@ partial class VapePet
                         using (Pen ep = new Pen(on ? Color.FromArgb(235, 255, 157, 52) : Color.FromArgb(55, 70, 91), 1f)) g.DrawPath(ep, gp);
                     }
                 Color ta = on ? MenuAc : Color.FromArgb(230, 235, 242);
-                Rectangle ir = new Rectangle(t.R.X + S(20), t.R.Y + S(9), S(29), S(29));
+                Rectangle ir = new Rectangle(t.R.X + S(20), t.R.Y + (t.R.Height - S(29)) / 2, S(29), S(29));
                 DrawTabIcon(g, ir, t.Name, ta);
                 if (on) using (GraphicsPath ap = RoundRect(t.R.X + S(2), t.R.Y + S(8), S(3), t.R.Height - S(16), S(1.5f))) using (SolidBrush b = new SolidBrush(MenuAc)) g.FillPath(b, ap);
                 TextRenderer.DrawText(g, t.Name, fTab, new Rectangle(t.R.X + S(71), t.R.Y, t.R.Width - S(77), t.R.Height), on ? Color.FromArgb(255, 224, 190) : TextC, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
-            if (mascotArt != null)
+            g.Restore(tabsClip);
+            int artHeight = SidebarArtworkHeight(ClientSize.Height, s, tabs.Count, sideScroll);
+            if (artHeight >= S(64) && mascotArt != null)
             {
-                Rectangle mr = new Rectangle(S(2), ClientSize.Height - S(307), SideW - S(3), S(250));
+                Rectangle mr = new Rectangle(S(2), ClientSize.Height - S(48) - artHeight, SideW - S(3), artHeight);
                 GraphicsState mst = g.Save();
                 using (GraphicsPath mp = RoundRect(mr.X, mr.Y, mr.Width, mr.Height, S(14))) g.SetClip(mp);
                 DrawCover(g, mascotArt, mr);
                 g.Restore(mst);
-                }
-            else DrawSidebarCat(g, SideW / 2f, ClientSize.Height - S(110));
+            }
+            else if (artHeight >= S(120)) DrawSidebarCat(g, SideW / 2f, ClientSize.Height - S(110));
             using (SolidBrush led = new SolidBrush(Color.FromArgb(70, 220, 95))) g.FillEllipse(led, S(28), ClientSize.Height - S(29), S(9), S(9));
-            TextRenderer.DrawText(g, "VapePet  " + AppVersion, fSmall, new Rectangle(S(43), ClientSize.Height - S(34), SideW - S(55), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, "VapePet  " + ReleaseUpdate.Current, fSmall, new Rectangle(S(43), ClientSize.Height - S(34), SideW - S(55), S(24)), DimC, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
             if (cur >= tabs.Count) return;
 
             // compact urban header, integrated with the page

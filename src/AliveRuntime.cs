@@ -22,6 +22,31 @@ partial class VapePet
 
     readonly record struct AliveVisual(float Blend, float Smile, AliveEmotion Emotion);
 
+    internal sealed record AliveMonitorSnapshot(bool Enabled, bool RuntimeError,
+        float Energy, float Joy, float Curiosity, float Calm,
+        string Personality, string Mode, string Action, string Reason, string Memory,
+        long Completed, long Feedback, long RssBytes, float Bpm, float TempoConfidence, int CaptureErrors);
+
+    AliveMonitorSnapshot CaptureAliveMonitor()
+    {
+        using Process process = Process.GetCurrentProcess();
+        AliveBrain brain = aliveBrain;
+        return new AliveMonitorSnapshot(AliveEnabled, aliveFault,
+            brain?.Emotion.Energy ?? 0, brain?.Emotion.Joy ?? 0,
+            brain?.Emotion.Curiosity ?? 0, brain?.Emotion.Calm ?? 0,
+            ValidAlivePersonality().ToString(), ValidAliveMode().ToString(),
+            brain?.State.Action.ToString() ?? "Не инициализировано",
+            brain?.State.Reason ?? (AliveEnabled ? "Ожидание первого решения" : "Движок ALIVE отключён"),
+            !petOptions.AlivePersistence ? "Off" : aliveMemory?.Status ?? "Inactive",
+            brain?.Completed ?? 0, brain?.Feedback ?? 0, process.WorkingSet64,
+            musicAnalysis.Bpm, musicAnalysis.TempoConfidence, musicAudio.CaptureErrors);
+    }
+
+    void RateAlive(AliveSignal signal)
+    {
+        if (AliveEnabled) aliveFeedback = signal;
+    }
+
     AliveWorld AliveSituation(bool sampleIdle)
     {
         return new(Now.Hour, sampleIdle ? Math.Max(0, IdleMs() / 1000) : 0, typingT > 0 && typingLong > 20,
@@ -213,8 +238,8 @@ partial class VapePet
             else aliveMemory = null;
         });
         Toggle("Учитывать оценку занятий", petOptions.AliveLearning, enabled => petOptions.AliveLearning = enabled);
-        settings.DropDownItems.Add("Нравится последнее занятие", null, delegate { if (AliveEnabled) aliveFeedback = AliveSignal.Positive; });
-        settings.DropDownItems.Add("Не нравится последнее занятие", null, delegate { if (AliveEnabled) aliveFeedback = AliveSignal.Negative; });
+        settings.DropDownItems.Add("Нравится последнее занятие", null, delegate { RateAlive(AliveSignal.Positive); });
+        settings.DropDownItems.Add("Не нравится последнее занятие", null, delegate { RateAlive(AliveSignal.Negative); });
         settings.DropDownItems.Add("Очистить память ALIVE…", null, delegate
         {
             if (MessageBox.Show(this, "Удалить сохранённую память ALIVE и резервную копию?", "ALIVE Engine",

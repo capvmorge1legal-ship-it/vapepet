@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "VapePet — Яндекс Музыка",
+  "version": "1.0.4",
+  "description": "Передаёт текущий трек и кнопки плеера между Яндекс Музыкой и локальным VapePet.",
+  "minimum_chrome_version": "106",
+  "permissions": ["storage"],
+  "options_page": "options.html",
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://*.yandex.net/*",
+    "https://*.yastatic.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.yandex.ru/*",
+        "https://music.yandex.com/*",
+        "https://music.yandex.kz/*",
+        "https://music.yandex.by/*",
+        "https://music.yandex.uz/*"
+      ],
+      "js": [
+        "player.js"
+      ]
+    }
+  ]
+}

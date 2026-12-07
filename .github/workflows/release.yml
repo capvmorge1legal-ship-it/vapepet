@@ -33,9 +33,12 @@ jobs:
         if: steps.ver.outputs.exists != 'True'
         shell: powershell
         run: |
-          powershell -ExecutionPolicy Bypass -File build\build.ps1
+          powershell -ExecutionPolicy Bypass -File build\build.ps1 -InformationalVersion '${{ steps.ver.outputs.version }}'
           if (-not (Test-Path dist\VapePet.exe)) { exit 1 }
           Compress-Archive -Path dist\* -DestinationPath VapePet-install.zip
+          Get-FileHash -Algorithm SHA256 -LiteralPath 'dist\VapePet.exe','VapePet-install.zip' |
+            ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } |
+            Set-Content -Encoding ASCII -LiteralPath SHA256SUMS.txt
       - name: Publish release
         if: steps.ver.outputs.exists != 'True'
         uses: softprops/action-gh-release@v2
@@ -46,3 +49,4 @@ jobs:
           files: |
             dist/VapePet.exe
             VapePet-install.zip
+            SHA256SUMS.txt

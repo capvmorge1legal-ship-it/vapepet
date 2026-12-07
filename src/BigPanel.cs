@@ -519,7 +519,9 @@ partial class VapePet
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += delegate (object o, ThreadExceptionEventArgs e) { CrashLog(e.Exception); };
             AppDomain.CurrentDomain.UnhandledException += delegate (object o, UnhandledExceptionEventArgs e) { CrashLog(e.ExceptionObject as Exception); };
-            Application.Run(new VapePet(dpi));
+            using var pet = new VapePet(dpi);
+            pet.Shown += delegate { pet.BeginInvoke((Action)ReleaseUpdate.MarkApplicationReady); };
+            Application.Run(pet);
         }
     }
 }

@@ -8,11 +8,12 @@ using System.Windows.Forms;
 
 partial class VapePet
 {
-    FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat;
-    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false;
-    public Point? weatherWidgetPos, infoWidgetPos, musicWidgetPos, quickWidgetPos;
+    FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat, aliveFloat;
+    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false, aliveWidgetShow = false;
+    public Point? weatherWidgetPos, infoWidgetPos, musicWidgetPos, quickWidgetPos, aliveWidgetPos;
     public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
-    ToolStripMenuItem weatherToggle, infoToggle, musicToggle, quickToggle, floatingToggle, networkToggle, mainNetworkToggle;
+    public bool aliveWidgetExpanded;
+    ToolStripMenuItem weatherToggle, infoToggle, musicToggle, quickToggle, aliveToggle, floatingToggle, networkToggle, mainNetworkToggle;
     readonly HashSet<string> pinnedWidgets = new HashSet<string>();
     const int DefaultWidgetWidth = 240, WidgetPadding = 4;
     int sharedWidgetWidth = DefaultWidgetWidth;
@@ -26,7 +27,7 @@ partial class VapePet
 
     IEnumerable<FloatingWidget> VisibleWidgets()
     {
-        foreach (var widget in new[] { weatherFloat, infoFloat, musicFloat, quickFloat })
+        foreach (var widget in new[] { weatherFloat, infoFloat, musicFloat, quickFloat, aliveFloat })
             if (widget != null && !widget.IsDisposed && widget.Visible) yield return widget;
     }
 
@@ -46,6 +47,7 @@ partial class VapePet
             if (infoFloat != null && infoWidgetPos.HasValue) infoFloat.Location = infoWidgetPos.Value;
             if (musicFloat != null && musicWidgetPos.HasValue) musicFloat.Location = musicWidgetPos.Value;
             if (quickFloat != null && quickWidgetPos.HasValue) quickFloat.Location = quickWidgetPos.Value;
+            if (aliveFloat != null && aliveWidgetPos.HasValue) aliveFloat.Location = aliveWidgetPos.Value;
         }
         else
         {
@@ -53,6 +55,7 @@ partial class VapePet
             infoWidgetPos = infoFloat?.Location;
             musicWidgetPos = musicFloat?.Location;
             quickWidgetPos = quickFloat?.Location;
+            aliveWidgetPos = aliveFloat?.Location;
             if (source == null)
                 foreach (var widget in VisibleWidgets()) { source = widget; break; }
             if (source == null) return;
@@ -119,6 +122,8 @@ partial class VapePet
             musicFloat = NewWidget("music", new Size(200, MusicCardHeight), musicWidgetPos, Size.Empty, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
         if (quickFloat == null || quickFloat.IsDisposed)
             quickFloat = NewWidget("quick", new Size(280, 158), quickWidgetPos, quickWidgetSize, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
+        if (aliveFloat == null || aliveFloat.IsDisposed)
+            aliveFloat = NewWidget("alive", new Size(240, AliveHeight()), aliveWidgetPos, Size.Empty, DrawAliveFloat, delegate { aliveWidgetShow = false; SaveSettings(); });
         SyncFloatingVisibility();
     }
 
@@ -131,6 +136,7 @@ partial class VapePet
         else if (id == "weather") pos = new Point(wa.Left + 24, wa.Top + 24);
         else if (id == "info") pos = new Point(wa.Left + 24, wa.Top + 190);
         else if (id == "quick") pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 24);
+        else if (id == "alive") pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 440);
         else pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 262);
         FloatingWidget w = new FloatingWidget(this, id, baseSize, actualSize, pos, draw, hide);
         w.LayoutChanged = delegate (Point p, Size? size) {
@@ -139,6 +145,7 @@ partial class VapePet
                 if (id == "weather") weatherWidgetPos = p;
                 else if (id == "info") infoWidgetPos = p;
                 else if (id == "music") musicWidgetPos = p;
+                else if (id == "alive") aliveWidgetPos = p;
                 else quickWidgetPos = p;
             }
             if (size.HasValue)
@@ -162,6 +169,7 @@ partial class VapePet
         if (mainNetworkToggle != null) mainNetworkToggle.Checked = panelShow && floatingWidgets;
         if (musicToggle != null) musicToggle.Checked = musicWidgetShow;
         if (quickToggle != null) quickToggle.Checked = quickWidgetShow;
+        if (aliveToggle != null) aliveToggle.Checked = aliveWidgetShow;
         if (floatingToggle != null) floatingToggle.Checked = floatingWidgets;
         UpdateWeatherMenu();
         if (!floatingWidgets || fsHidden) { HideFloatingWidgets(); return; }
@@ -169,6 +177,7 @@ partial class VapePet
         shown |= SetWidgetVisible(infoFloat, panelShow);
         shown |= SetWidgetVisible(musicFloat, musicWidgetShow);
         shown |= SetWidgetVisible(quickFloat, quickWidgetShow);
+        shown |= SetWidgetVisible(aliveFloat, aliveWidgetShow);
         PositionWidgetRow();
         if (shown && !MenuOpen && !NoteOver)
         {
@@ -192,20 +201,20 @@ partial class VapePet
 
     void HideFloatingWidgets()
     {
-        foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat })
+        foreach (Form f in new Form[] { weatherFloat, infoFloat, musicFloat, quickFloat, aliveFloat })
             try { if (f != null && !f.IsDisposed) f.Hide(); } catch { }
     }
 
     void ShowAllWidgets()
     {
-        wxShow = true; panelShow = true; musicWidgetShow = true; quickWidgetShow = true; floatingWidgets = true;
+        wxShow = true; panelShow = true; musicWidgetShow = true; quickWidgetShow = true; aliveWidgetShow = true; floatingWidgets = true;
         EnsureFloatingWidgets(); SaveSettings(); HudChanged();
     }
 
     void ResetWidgetLayout()
     {
         widgetRowPosition = null; widgetRowPinned = false;
-        weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = null;
+        weatherWidgetPos = infoWidgetPos = musicWidgetPos = quickWidgetPos = aliveWidgetPos = null;
         weatherWidgetSize = infoWidgetSize = musicWidgetSize = quickWidgetSize = Size.Empty;
         DisposeFloatingWidgets();
         EnsureFloatingWidgets(); SaveSettings(); HudChanged();
@@ -217,7 +226,8 @@ partial class VapePet
         infoFloat?.Dispose();
         musicFloat?.Dispose();
         quickFloat?.Dispose();
-        weatherFloat = infoFloat = musicFloat = quickFloat = null;
+        aliveFloat?.Dispose();
+        weatherFloat = infoFloat = musicFloat = quickFloat = aliveFloat = null;
     }
 
     void WidgetsTick()
@@ -225,9 +235,150 @@ partial class VapePet
         if (++widgetsTick < 15) return;
         widgetsTick = 0;
         EnsureFloatingWidgets();
-        foreach (FloatingWidget w in new FloatingWidget[] { weatherFloat, infoFloat, musicFloat, quickFloat })
+        foreach (FloatingWidget w in new FloatingWidget[] { weatherFloat, infoFloat, musicFloat, quickFloat, aliveFloat })
             try { if (w != null && !w.IsDisposed && w.Visible) w.RefreshContent(); } catch { }
         PositionWidgetRow();
+    }
+
+    AliveMonitorSnapshot aliveMonitorSnapshot;
+    float aliveSmoothEnergy, aliveSmoothJoy, aliveSmoothCuriosity, aliveSmoothCalm;
+    bool aliveSmoothInitialized;
+    int AliveHeight() => aliveWidgetExpanded ? 376 : 240;
+    static Rectangle AliveExpand(int width) => new Rectangle(width - 80, 6, 22, 23);
+    static Rectangle AliveLike(int width, int height) => new Rectangle(12, height - 34, (width - 30) / 2, 24);
+    static Rectangle AliveDislike(int width, int height) => new Rectangle(18 + (width - 30) / 2, height - 34, (width - 30) / 2, 24);
+
+    long aliveMonitorNextRefresh;
+
+    void RefreshAliveMonitor()
+    {
+        long now = Environment.TickCount64;
+        if (now < aliveMonitorNextRefresh) return;
+        // The layout and the other widgets keep their existing refresh rate.
+        aliveMonitorNextRefresh = now + 900;
+        aliveMonitorSnapshot = CaptureAliveMonitor();
+        if (!aliveSmoothInitialized)
+        {
+            aliveSmoothEnergy = aliveMonitorSnapshot.Energy;
+            aliveSmoothJoy = aliveMonitorSnapshot.Joy;
+            aliveSmoothCuriosity = aliveMonitorSnapshot.Curiosity;
+            aliveSmoothCalm = aliveMonitorSnapshot.Calm;
+            aliveSmoothInitialized = true;
+        }
+        else
+        {
+            aliveSmoothEnergy += (aliveMonitorSnapshot.Energy - aliveSmoothEnergy) * .35f;
+            aliveSmoothJoy += (aliveMonitorSnapshot.Joy - aliveSmoothJoy) * .35f;
+            aliveSmoothCuriosity += (aliveMonitorSnapshot.Curiosity - aliveSmoothCuriosity) * .35f;
+            aliveSmoothCalm += (aliveMonitorSnapshot.Calm - aliveSmoothCalm) * .35f;
+        }
+    }
+
+    void AliveWidgetClick(Point point, int width, int height)
+    {
+        if (AliveExpand(width).Contains(point))
+        {
+            aliveWidgetExpanded = !aliveWidgetExpanded;
+            SaveSettings();
+            aliveFloat?.RefreshContent();
+        }
+        else if (AliveLike(width, height).Contains(point)) RateAlive(VapePetApp.Alive.AliveSignal.Positive);
+        else if (AliveDislike(width, height).Contains(point)) RateAlive(VapePetApp.Alive.AliveSignal.Negative);
+        else return;
+        aliveFloat?.Invalidate();
+    }
+
+    static string AliveModeText(string value) => value switch
+    {
+        "Autonomous" => "Автономный", "Calm" => "Спокойный", "Working" => "Рабочий",
+        "Musical" => "Музыкальный", "Active" => "Активный", "DoNotDisturb" => "Не беспокоить",
+        "Manual" => "Ручной", _ => value
+    };
+    static string AlivePersonalityText(string value) => value switch
+    {
+        "Balanced" => "Уравновешенный", "Curious" => "Любопытный", "Calm" => "Спокойный", _ => value
+    };
+    static string AliveActionText(string value) => value switch
+    {
+        "Rest" => "Отдых", "Walk" => "Прогулка", "Explore" => "Исследование",
+        "Stretch" => "Разминка", "Sleep" => "Сон", "Groom" => "Уход за шерстью", _ => value
+    };
+    static string AliveMemoryText(string value) => value switch
+    {
+        "Off" => "выключена", "Inactive" => "ожидает", "Empty" => "пустая", "Loaded" => "загружена",
+        "Saved" => "сохранена", "Recovered" => "восстановлена", "UnsupportedVersion" => "новый формат защищён",
+        "Invalid" => "ошибка данных", _ => value
+    };
+
+    void DrawAliveFloat(Graphics g, Rectangle r)
+    {
+        if (aliveMonitorSnapshot == null) RefreshAliveMonitor();
+        AliveMonitorSnapshot data = aliveMonitorSnapshot;
+        DrawWidgetShell(g, r, "ALIVE", MenuAc, compact: true);
+        Color status = data.RuntimeError ? Color.FromArgb(239, 99, 99) : data.Enabled ? Color.FromArgb(84, 220, 112) : Color.FromArgb(125, 136, 154);
+        using (Brush led = new SolidBrush(status)) g.FillEllipse(led, 13, 16, 8, 8);
+        Rectangle expand = AliveExpand(r.Width);
+        using (Pen ep = new Pen(Color.FromArgb(210, 226, 238), 1.5f))
+        {
+            int cx = expand.X + 11, cy = expand.Y + 11;
+            g.DrawLine(ep, cx - 5, cy, cx + 5, cy);
+            if (!aliveWidgetExpanded) g.DrawLine(ep, cx, cy - 5, cx, cy + 5);
+        }
+
+        using Font label = new Font("Segoe UI", 10f, GraphicsUnit.Pixel);
+        using Font small = new Font("Segoe UI", 11f, GraphicsUnit.Pixel);
+        using Font semibold = new Font("Segoe UI Semibold", 11f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using Brush text = new SolidBrush(Color.FromArgb(238, 243, 249));
+        using Brush dim = new SolidBrush(Color.FromArgb(157, 172, 194));
+        string[] names = { "Энергия", "Радость", "Любопытство", "Спокойствие" };
+        float[] values = { aliveSmoothEnergy, aliveSmoothJoy, aliveSmoothCuriosity, aliveSmoothCalm };
+        Color[] colors = { Color.FromArgb(255, 174, 82), Color.FromArgb(245, 110, 154), Color.FromArgb(83, 200, 235), Color.FromArgb(126, 211, 153) };
+        for (int i = 0; i < 4; i++)
+        {
+            int y = 42 + i * 22;
+            g.DrawString(names[i], label, dim, 13, y);
+            g.DrawString(((int)Math.Round(Math.Clamp(values[i], 0, 1) * 100)).ToString() + "%", label, text, r.Width - 37, y);
+            Rectangle bar = new Rectangle(86, y + 11, Math.Max(20, r.Width - 128), 5);
+            using (Brush back = new SolidBrush(Color.FromArgb(55, 68, 88))) g.FillRectangle(back, bar);
+            using (Brush fill = new SolidBrush(colors[i]))
+                g.FillRectangle(fill, bar.X, bar.Y, bar.Width * Math.Clamp(values[i], 0, 1), bar.Height);
+        }
+        using (StringFormat ellipsis = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+        {
+            g.DrawString(AlivePersonalityText(data.Personality) + " · " + AliveModeText(data.Mode), small, dim,
+                new RectangleF(13, 135, r.Width - 26, 18), ellipsis);
+            g.DrawString(AliveActionText(data.Action), semibold, text, new RectangleF(13, 154, r.Width - 26, 18), ellipsis);
+        }
+        TextRenderer.DrawText(g, "Причина: " + data.Reason, label, new Rectangle(13, 174, r.Width - 26, 28),
+            Color.FromArgb(157, 172, 194), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+
+        if (aliveWidgetExpanded)
+        {
+            string[] rows = {
+                "Память: " + AliveMemoryText(data.Memory),
+                "Завершено занятий: " + data.Completed,
+                "Пользовательских оценок: " + data.Feedback,
+                "Оперативная память: " + (data.RssBytes / 1048576.0).ToString("0.0") + " МБ",
+                "BPM: " + (data.Bpm > 0 ? data.Bpm.ToString("0.0") : "—") + " · уверенность " + ((int)Math.Round(data.TempoConfidence * 100)) + "%",
+                "Ошибки аудиозахвата: " + data.CaptureErrors
+            };
+            for (int i = 0; i < rows.Length; i++)
+                g.DrawString(rows[i], small, i == 5 && data.CaptureErrors > 0 ? Brushes.Salmon : dim, 13, 208 + i * 22);
+        }
+
+        DrawAliveRatingButton(g, AliveLike(r.Width, r.Height), "Нравится", data.Enabled, true);
+        DrawAliveRatingButton(g, AliveDislike(r.Width, r.Height), "Не нравится", data.Enabled, false);
+    }
+
+    static void DrawAliveRatingButton(Graphics g, Rectangle r, string text, bool enabled, bool positive)
+    {
+        using GraphicsPath shape = RoundRect(r.X, r.Y, r.Width, r.Height, 8);
+        using Brush fill = new SolidBrush(enabled ? Color.FromArgb(43, 57, 76) : Color.FromArgb(32, 39, 51));
+        g.FillPath(fill, shape);
+        using Font font = new Font("Segoe UI", 10f, GraphicsUnit.Pixel);
+        TextRenderer.DrawText(g, (positive ? "+  " : "−  ") + text, font, r,
+            enabled ? Color.FromArgb(229, 237, 246) : Color.FromArgb(105, 115, 132),
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 
     static Rectangle InfoExpand(int width) => new Rectangle(width - 86, 6, 24, 24);
@@ -406,21 +557,30 @@ partial class VapePet
 
     }
 
-    const int MusicCardHeight = 66;
+    const int MusicCardHeight = 68;
+    string musicPressed;
+    long musicPressedUntil;
 
-    static Rectangle MusicPrevious(int width) => new Rectangle(46, 38, 22, 22);
-    static Rectangle MusicTransport(int width) => new Rectangle(71, 37, 24, 24);
-    static Rectangle MusicNext(int width) => new Rectangle(98, 38, 22, 22);
-    static Rectangle MusicProgress(int width) => new Rectangle(127, 44, width - 139, 10);
+    static Rectangle MusicPrevious(int width) => new Rectangle(46, 39, 26, 26);
+    static Rectangle MusicTransport(int width) => new Rectangle(76, 39, 26, 26);
+    static Rectangle MusicNext(int width) => new Rectangle(106, 39, 26, 26);
+    static Rectangle MusicProgress(int width) => new Rectangle(140, 46, Math.Max(12, width - 152), 12);
 
     void MusicWidgetClick(Point point, int width)
     {
         if (!HasMusicSession) return;
         Rectangle progress = MusicProgress(width);
-        if (MusicPrevious(width).Contains(point)) MediaPrev();
-        else if (MusicTransport(width).Contains(point)) MediaToggle();
-        else if (MusicNext(width).Contains(point)) MediaNext();
+        string pressed = null;
+        if (MusicPrevious(width).Contains(point)) { pressed = "prev"; MediaPrev(); }
+        else if (MusicTransport(width).Contains(point)) { pressed = "toggle"; MediaToggle(); }
+        else if (MusicNext(width).Contains(point)) { pressed = "next"; MediaNext(); }
         else if (progress.Contains(point)) MediaSeek((point.X - progress.X) / (double)progress.Width);
+        if (pressed != null)
+        {
+            musicPressed = pressed;
+            musicPressedUntil = Environment.TickCount64 + 220;
+            musicFloat?.Invalidate();
+        }
     }
 
     void DrawMusicFloat(Graphics g, Rectangle r)
@@ -458,9 +618,10 @@ partial class VapePet
         }
 
         if (!available) return;
-        DrawMediaButton(g, MusicPrevious(r.Width), "prev");
-        DrawMediaButton(g, MusicTransport(r.Width), mediaPlaying ? "pause" : "play");
-        DrawMediaButton(g, MusicNext(r.Width), "next");
+        bool pressing = Environment.TickCount64 < musicPressedUntil;
+        DrawMediaButton(g, MusicPrevious(r.Width), "prev", pressing && musicPressed == "prev");
+        DrawMediaButton(g, MusicTransport(r.Width), mediaPlaying ? "pause" : "play", pressing && musicPressed == "toggle");
+        DrawMediaButton(g, MusicNext(r.Width), "next", pressing && musicPressed == "next");
         Rectangle progress = MusicProgress(r.Width);
         using (Brush track = new SolidBrush(Color.FromArgb(68, 82, 104)))
             g.FillRectangle(track, progress.X, progress.Y + 5, progress.Width, 2);
@@ -472,14 +633,17 @@ partial class VapePet
         }
     }
 
-    static void DrawMediaButton(Graphics g, Rectangle r, string kind)
+    static void DrawMediaButton(Graphics g, Rectangle r, string kind, bool pressed = false)
     {
+        if (pressed) r = new Rectangle(r.X + 1, r.Y + 2, r.Width - 2, r.Height - 2);
         using (GraphicsPath p = RoundRect(r.X, r.Y, r.Width, r.Height, r.Height / 2f))
         {
-            using (SolidBrush b = new SolidBrush(kind == "play" || kind == "pause" ? Color.FromArgb(223, 144, 88) : Color.FromArgb(59, 49, 50))) g.FillPath(b, p);
-            using (Pen ep = new Pen(Color.FromArgb(80, 246, 202, 166), 1f)) g.DrawPath(ep,p);
+            Color fill = kind == "play" || kind == "pause" ? Color.FromArgb(223, 144, 88) : Color.FromArgb(59, 49, 50);
+            if (pressed) fill = Color.FromArgb(255, 173, 96);
+            using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
+            using (Pen ep = new Pen(Color.FromArgb(pressed ? 220 : 80, 246, 202, 166), 1f)) g.DrawPath(ep,p);
         }
-        Color ic = kind is "play" or "pause" ? Color.FromArgb(46, 26, 19) : Color.FromArgb(245, 220, 199);
+        Color ic = kind is "play" or "pause" || pressed ? Color.FromArgb(46, 26, 19) : Color.FromArgb(245, 220, 199);
         using(Pen pen=new Pen(ic,2f))
         using(SolidBrush br=new SolidBrush(ic))
         {
@@ -519,8 +683,14 @@ partial class VapePet
                 using (Image cover = SettingsWin.LoadUiAsset("preview-cover"))
                     if (cover != null) p.mediaArtwork = new Bitmap(cover);
                 p.mediaPlaying = true; p.mediaPosition = TimeSpan.FromSeconds(102); p.mediaDuration = TimeSpan.FromSeconds(250);
+                p.petOptions.AliveEnabled = true; p.petOptions.AlivePersistence = false;
+                p.aliveBrain = new VapePetApp.Alive.AliveBrain(4187);
+                for (int i = 0; i < 12; i++)
+                    p.aliveBrain.Advance(new VapePetApp.Alive.AliveWorld(13, 4, false, false, false, false, false, false),
+                        VapePetApp.Alive.AliveMode.Autonomous, VapePetApp.Alive.AlivePersonality.Curious, false);
+                p.RefreshAliveMonitor();
 
-                using (Bitmap bmp = new Bitmap(700, 520, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                using (Bitmap bmp = new Bitmap(1000, 680, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -540,7 +710,11 @@ partial class VapePet
                     DrawAt("info", 20, 155, 175, p.InfoHeight(), p.DrawInfoFloat, pinned: true);
                     DrawAt("info", 20, 300, 300, p.InfoHeight(), p.DrawInfoFloat);
                     DrawAt("quick", 380, 20, 280, 158, p.DrawQuickFloat);
-                    DrawAt("music", 380, 260, 200, MusicCardHeight, p.DrawMusicFloat);
+                    DrawAt("music", 380, 260, 240, MusicCardHeight, p.DrawMusicFloat);
+                    p.aliveWidgetExpanded = false;
+                    DrawAt("alive", 720, 20, 240, p.AliveHeight(), p.DrawAliveFloat);
+                    p.aliveWidgetExpanded = true;
+                    DrawAt("alive", 720, 280, 240, p.AliveHeight(), p.DrawAliveFloat);
 
                     string dir = Path.GetDirectoryName(path); if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
@@ -561,7 +735,7 @@ partial class VapePet
         width = Math.Clamp(width, 205, 420);
         if (sharedWidgetWidth == width) return;
         sharedWidgetWidth = width;
-        foreach (var widget in new[] { weatherFloat, infoFloat, musicFloat, quickFloat })
+        foreach (var widget in new[] { weatherFloat, infoFloat, musicFloat, quickFloat, aliveFloat })
             if (widget != null && !widget.IsDisposed)
             {
                 widget.ApplySharedWidth();
@@ -645,11 +819,12 @@ partial class VapePet
 
         public void RefreshContent()
         {
-            if (id == "info" && !resizing && !dragging)
+            if ((id == "info" || id == "alive") && !resizing && !dragging)
             {
-                int height = p.InfoHeight();
+                int height = id == "alive" ? p.AliveHeight() : p.InfoHeight();
                 if (logicalHeight != height) { logicalHeight = height; ApplyCardSize(); KeepOnScreen(); }
             }
+            if (id == "alive" && Visible) p.RefreshAliveMonitor();
             PresentCard();
         }
 
@@ -669,7 +844,9 @@ partial class VapePet
         Rectangle PinBounds => new Rectangle(logicalWidth - 54, 6, 22, 23);
         Rectangle RowGripBounds => new Rectangle(8, 9, 12, logicalHeight - 18);
         bool IsControl(Point point) => CloseBounds.Contains(point) || (ShowPin && PinBounds.Contains(point))
-            || (id == "info" && InfoExpand(logicalWidth).Contains(point));
+            || (id == "info" && InfoExpand(logicalWidth).Contains(point))
+            || (id == "alive" && (AliveExpand(logicalWidth).Contains(point) ||
+                AliveLike(logicalWidth, logicalHeight).Contains(point) || AliveDislike(logicalWidth, logicalHeight).Contains(point)));
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
         protected override void OnPaint(PaintEventArgs e) => PresentCard();
@@ -917,6 +1094,7 @@ partial class VapePet
             else if (id == "weather") { p.FetchWeather(); p.HudChanged(); }
             else if (id == "quick") p.QuickActionClick(logical, logicalWidth);
             else if (id == "music") p.MusicWidgetClick(logical, logicalWidth);
+            else if (id == "alive") p.AliveWidgetClick(logical, logicalWidth, logicalHeight);
             else if (id == "info")
             {
                 if (InfoExpand(logicalWidth).Contains(logical)) { p.BigOpen(); return; }

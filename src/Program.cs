@@ -28,6 +28,11 @@ static class VapePetProgram
     [STAThread]
     static void Main(string[] args)
     {
+        if (ReleaseUpdate.TryRunHelper(args, out int updateStatus))
+        {
+            Environment.ExitCode = updateStatus;
+            return;
+        }
         if (AliveHeadless.TryRun(args, out int headlessStatus))
         {
             Environment.ExitCode = headlessStatus;
@@ -48,12 +53,14 @@ static class VapePetProgram
             Environment.ExitCode = a != 0 ? a : b;
             return;
         }
-        if (args.Length != 0 && (args.Length != 2 || !string.Equals(args[0], "--rc2-isolated", StringComparison.OrdinalIgnoreCase)))
+        bool releaseCandidate = ReleaseUpdate.Current.IsCandidate;
+        if (args.Length != 0 && (!releaseCandidate || args.Length != 2 ||
+            !string.Equals(args[0], "--rc2-isolated", StringComparison.OrdinalIgnoreCase)))
         {
             Environment.ExitCode = 2;
             return;
         }
-        if (!Rc2Profile.SetUp(args.Length == 0 ? null : args[1]))
+        if (releaseCandidate && !Rc2Profile.SetUp(args.Length == 0 ? null : args[1]))
         {
             Environment.ExitCode = 2;
             return;

@@ -24,7 +24,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
     <Version>4.0.0</Version>
-    <InformationalVersion>4.0.0-ALIVE-RC2-Integrated</InformationalVersion>
+    <InformationalVersion>4.0.0-ALIVE-RC2.2</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="phrases.json" LogicalName="VapePet.Phrases" />

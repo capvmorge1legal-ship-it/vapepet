@@ -28,7 +28,8 @@ internal static class AliveHeadless
     {
         exitCode = 0;
         if (args.Length == 0) return false;
-        bool test = args[0].Equals(TestSwitch, StringComparison.OrdinalIgnoreCase);
+        bool rc22 = args[0].Equals("--rc22-tests", StringComparison.OrdinalIgnoreCase);
+        bool test = rc22 || args[0].Equals(TestSwitch, StringComparison.OrdinalIgnoreCase);
         bool simulate = args[0].Equals(SimulateSwitch, StringComparison.OrdinalIgnoreCase);
         if (!test && !simulate) return false;
         exitCode = 2;
@@ -47,7 +48,8 @@ internal static class AliveHeadless
             int handlesStart = process.HandleCount;
             int threadsStart = process.Threads.Count;
             using var report = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-            List<Check> checks = test ? Tests(Path.GetDirectoryName(output)) : null;
+            List<Check> checks = rc22 ? Rc22Tests(Path.GetDirectoryName(output)) :
+                test ? Tests(Path.GetDirectoryName(output)) : null;
             Simulation[] simulations = simulate ? new[] { Simulate(4187), Simulate(72081), Simulate(125901) } : null;
             int pass = test ? checks.Count(check => check.Status == "PASS") : simulations.Count(run => run.Failure == null);
             int fail = test ? checks.Count - pass : simulations.Length - pass;
@@ -64,7 +66,7 @@ internal static class AliveHeadless
                 version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
                 moduleVersionId = assembly.ManifestModule.ModuleVersionId,
                 startedUtc = DateTime.UtcNow - stopwatch.Elapsed,
-                suite = test ? "ALIVE RC2 headless tests" : "ALIVE RC2 deterministic life simulation",
+                suite = rc22 ? "RC2.2 command queue and updater" : test ? "ALIVE RC2 headless tests" : "ALIVE RC2 deterministic life simulation",
                 sandbox = "Dedicated temporary data beside the supplied report, no app startup",
                 pass,
                 fail,
@@ -275,6 +277,14 @@ internal static class AliveHeadless
                 tempo.Reset();
                 Require(tempo.Read(5600).Bpm == 0, "reset retained history");
             });
+            Run("BPM known 60 BPM input does not double", () =>
+            {
+                var tempo = new MusicTempo();
+                for (int i = 0; i < 12; i++) tempo.Observe(1000 + i * 1000);
+                MusicTempoFrame estimate = tempo.Read(12500);
+                Require(Math.Abs(estimate.Bpm - 60) < 2 && estimate.Confidence > .8f,
+                    $"60 BPM input produced {estimate.Bpm:0.0} BPM, confidence {estimate.Confidence:0.00}");
+            });
             Run("BPM rejects inconsistent onsets", () =>
             {
                 var tempo = new MusicTempo();
@@ -285,6 +295,45 @@ internal static class AliveHeadless
             Run("VP-011 PCM frequency bands and silence", TestPcm);
             Run("VP-011 PCM beat detection and tempo", TestPcmBeat);
             Run("VP-011 batched PCM uses one stable timestamp per onset", TestBatchedOnset);
+            Run("Browser commands preserve FIFO, IDs and acknowledgements", () =>
+            {
+                var queue = new BrowserCommandQueue();
+                var next1 = queue.Enqueue("tab-a", "next", 0, 1000);
+                var next2 = queue.Enqueue("tab-a", "next", 0, 1001);
+                var previous = queue.Enqueue("tab-a", "previous", 0, 1002);
+                Require(next1.Id != next2.Id && next2.Id != previous.Id, "command IDs are not unique");
+                Require(queue.Next("tab-a", true, 1003) == next1 && queue.Next("tab-a", true, 1004) == next1,
+                    "repeat delivery did not retain the first ID");
+                Require(queue.Acknowledge(next1.Id, "tab-a", "clicked", true) && queue.Next("tab-a", true, 1005) == next2,
+                    "FIFO did not advance after acknowledgement");
+                Require(queue.Acknowledge(next2.Id, "tab-a", "clicked", true) && queue.Next("tab-a", true, 1006) == previous,
+                    "Next, Next, Previous order was not preserved");
+            });
+            Run("Browser commands survive lost response and isolate tabs", () =>
+            {
+                var queue = new BrowserCommandQueue();
+                var first = queue.Enqueue("tab-a", "next", 0, 1000);
+                var other = queue.Enqueue("tab-b", "previous", 0, 1001);
+                Require(queue.Next("tab-a", true, 1002) == first, "first delivery missing");
+                queue.ResponseFinished(first.Id, true);
+                Require(queue.Next("tab-a", true, 1003) == first && queue.Next("tab-b", true, 1003) == other,
+                    "lost response or tab switch misrouted a command");
+                Require(queue.Next("tab-a", true, 1004) == first, "other tab consumed the active command");
+            });
+            Run("Browser commands expire and legacy results are never retried", () =>
+            {
+                var queue = new BrowserCommandQueue();
+                var legacy = queue.Enqueue("tab-a", "next", 0, 1000);
+                Require(queue.Next("tab-a", false, 1001) == legacy && queue.Next("tab-a", false, 1002) == null,
+                    "legacy command was automatically repeated");
+                queue.ResponseFinished(legacy.Id, false);
+                Require(queue.Count == 0 && queue.UnconfirmedLegacy == 1, "legacy outcome was not recorded");
+                queue.Enqueue("tab-a", "previous", 0, 2000);
+                Require(queue.Next("tab-a", true, 2000 + BrowserCommandQueue.LifetimeMs) == null && queue.Expired == 1,
+                    "expired command was delivered");
+                for (int i = 0; i < BrowserCommandQueue.Capacity + 1; i++) queue.Enqueue("tab-a", "toggle", 0, 3000);
+                Require(queue.Count == BrowserCommandQueue.Capacity && queue.Rejected == 1, "queue is not bounded");
+            });
             Run("Headless validation rejects relative, non-report and extra arguments", () =>
             {
                 Require(!TryReportPath(new[] { TestSwitch, "relative.json" }, out _) &&
@@ -306,6 +355,14 @@ internal static class AliveHeadless
                 Require(Rc2Profile.MutexName.StartsWith(@"Local\VapePet_ALIVE_RC2_", StringComparison.Ordinal),
                     "profile would claim the installed mutex");
                 Require(Rc2Profile.SetUp(pilot), "dedicated profile cannot reopen");
+                string legacy = Path.Combine(directory, "legacy-profile");
+                Directory.CreateDirectory(legacy);
+                string legacyKey = Path.Combine(legacy, "VapePet_music_bridge.key");
+                File.WriteAllText(legacyKey, new string('A', 64));
+                Require(VapePet.BrowserMusicKeyPath(legacy) == legacyKey, "existing extension key was not reused");
+                string dedicatedKey = Rc2Profile.DataPath("VapePet_music_bridge.key");
+                File.WriteAllText(dedicatedKey, new string('B', 64));
+                Require(VapePet.BrowserMusicKeyPath(legacy) == dedicatedKey, "dedicated extension key lost priority");
             });
             return checks;
         }
@@ -313,6 +370,140 @@ internal static class AliveHeadless
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+
+    static List<Check> Rc22Tests(string directory)
+    {
+        var checks = new List<Check>();
+        void Run(string name, Action test)
+        {
+            try { test(); checks.Add(new Check(name, "PASS", null)); }
+            catch (Exception ex) { checks.Add(new Check(name, "FAIL", ex.Message)); }
+        }
+        ReleaseVersion Version(string tag)
+        {
+            Require(ReleaseVersion.TryParse(tag, out var version), "invalid version " + tag);
+            return version;
+        }
+
+        Run("durable queue ACK outcomes, TTL and protocol downgrade", () =>
+        {
+            var queue = new BrowserCommandQueue();
+            var first = queue.Enqueue("a", "next", 0, 1000);
+            var unobserved = queue.Enqueue("a", "previous", 0, 1001);
+            var rejected = queue.Enqueue("a", "toggle", 0, 1002);
+            var expired = queue.Enqueue("a", "next", 0, 1003);
+            var unknown = queue.Enqueue("a", "previous", 0, 1004);
+            var waiting = queue.Enqueue("b", "toggle", 0, 1005);
+            Require(first.Id != new BrowserCommandQueue().Enqueue("a", "next", 0, 1000).Id, "server session IDs collided");
+            Require(queue.Next("a", true, 1100) == first && queue.Next("a", false, 1101) == null, "unsafe protocol downgrade");
+            queue.ResponseFinished(first.Id, true);
+            Require(queue.Next("a", true, 1102) == first && queue.Next("b", true, 1102) == waiting, "retry or tab lost queue position");
+            Require(!queue.Acknowledge(first.Id, "b", "clicked", true) &&
+                !queue.Acknowledge(first.Id, "a", "invalid", true), "invalid ACK released head");
+            Require(queue.Acknowledge(first.Id, "a", "clicked", true) && queue.Next("a", true, 1103) == unobserved,
+                "observed ACK failed to advance FIFO");
+            Require(queue.Acknowledge(unobserved.Id, "a", "clicked", false) && queue.Next("a", true, 1104) == rejected,
+                "unobserved click did not advance");
+            Require(queue.Acknowledge(rejected.Id, "a", "rejected", true) && queue.Next("a", true, 1104) == expired,
+                "rejected ACK did not advance");
+            Require(queue.Acknowledge(expired.Id, "a", "expired", false) && queue.Next("a", true, 1105) == unknown,
+                "expired ACK did not advance");
+            Require(queue.Acknowledge(unknown.Id, "a", "unknown", true), "unknown ACK did not advance");
+            queue.Enqueue("b", "next", 0, 1100);
+            queue.Expire(11100);
+            Require(queue.Observed == 1 && queue.Unobserved == 1 && queue.Rejected == 1 &&
+                queue.Expired == 2 && queue.Unknown == 2 && queue.Count == 0,
+                "status and observation semantics diverged");
+            var legacy = queue.Enqueue("a", "toggle", 0, 12000);
+            Require(queue.Next("a", false, 12001) == legacy, "legacy first delivery missing");
+            queue.ResponseFinished(legacy.Id, false);
+            Require(queue.Next("a", false, 12002) == null && queue.UnconfirmedLegacy == 1, "legacy repeated an uncertain action");
+            for (int i = 0; i < BrowserCommandQueue.Capacity + 1; i++) queue.Enqueue("a", "next", 0, 13000);
+            Require(queue.Count == BrowserCommandQueue.Capacity && queue.Rejected == 2, "queue overflow displaced a command");
+        });
+
+        Run("numeric RC and stable versions with segregated GitHub channels", () =>
+        {
+            var rc2 = Version("v4.0-alive-rc2");
+            var rc21 = Version("4.0.0-ALIVE-RC2.1");
+            var rc22 = Version("v4.0-alive-rc2.2");
+            Require(rc2.CompareTo(rc21) < 0 && rc21.CompareTo(rc22) < 0 &&
+                rc22.CompareTo(Version("v4.0-alive-rc2.10")) < 0 &&
+                Version("v4.0-alive-rc9").CompareTo(Version("v4.0-alive-rc10")) < 0, "RC order is lexical");
+            object Release(string tag, bool prerelease, bool draft, params string[] assets) => new
+            {
+                tag_name = tag, prerelease, draft,
+                assets = assets.Select(name => new { name, browser_download_url = "https://github.com/" +
+                    ReleaseUpdate.Repository + "/releases/download/" + tag + "/" + name })
+            };
+            var list = JsonSerializer.SerializeToElement(new[] {
+                Release("v4.0-alive-rc2.2", true, false, "VapePet-4.0-ALIVE-RC2.2.zip", "SHA256SUMS.txt"),
+                Release("v4.0-alive-rc3", false, false, "VapePet.exe"),
+                Release("v5.0-alive-rc7", true, true, "VapePet.exe"),
+                Release("v4.1.0", false, false, "VapePet.exe", "SHA256SUMS.txt") });
+            var candidate = ReleaseUpdate.SelectRelease(list, rc21);
+            var stable = ReleaseUpdate.SelectRelease(list, Version("v4.0.0"));
+            Require(candidate?.Version == rc22 && candidate.Archive != null && candidate.Manifest != null &&
+                candidate.Executable == null, "RC ZIP or channel selection failed");
+            Require(stable?.Version == Version("v4.1.0") && stable.Executable != null &&
+                ReleaseUpdate.SelectRelease(list, Version("v4.1.0")) == null, "stable selected a pre-release");
+            Require(ReleaseUpdate.SelectRelease(list, rc22) == null, "RC selected a stable or mistagged release");
+        });
+
+        Run("incorrect hash leaves original and skips restart", () =>
+        {
+            string target = Path.Combine(directory, "bad-hash-target.bin");
+            string candidate = Path.Combine(directory, "bad-hash-candidate.bin");
+            string backup = Path.Combine(directory, "bad-hash-backup.bin");
+            File.WriteAllText(target, "original");
+            File.WriteAllText(candidate, "candidate");
+            string badHash = new string('0', 64);
+            Require(ReleaseUpdate.ManifestHash(badHash + "  VapePet.exe\n", "VapePet.exe") == badHash, "SHA manifest not parsed");
+            try
+            {
+                ReleaseUpdate.Replace(target, candidate, backup, badHash, (_, _) =>
+                    throw new Exception("replacement reached"), () => throw new Exception("launch reached"));
+                throw new Exception("incorrect hash accepted");
+            }
+            catch (InvalidDataException) { }
+            Require(File.ReadAllText(target) == "original" && !File.Exists(backup), "bad hash changed current file");
+        });
+
+        Run("failed replacement and failed readiness both restore original", () =>
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                string target = Path.Combine(directory, "replace-target-" + attempt + ".bin");
+                string candidate = Path.Combine(directory, "replace-candidate-" + attempt + ".bin");
+                string backup = Path.Combine(directory, "replace-backup-" + attempt + ".bin");
+                File.WriteAllText(target, "original");
+                File.WriteAllText(candidate, "candidate");
+                bool confirmed = ReleaseUpdate.Replace(target, candidate, backup, ReleaseUpdate.Hash(candidate), (source, dest) =>
+                {
+                    File.Move(source, dest, true);
+                    if (attempt == 0) throw new IOException("injected partial replacement failure");
+                }, () => attempt == 2);
+                Require(confirmed == (attempt == 2) && File.ReadAllText(backup) == "original" &&
+                    File.ReadAllText(target) == (confirmed ? "candidate" : "original"), "wrong binary after replacement");
+            }
+        });
+
+        Run("ZIP copies only one root EXE and leaves traversal entries inert", () =>
+        {
+            string archive = Path.Combine(directory, "update-test.zip");
+            string output = Path.Combine(directory, "from-archive.bin");
+            using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                using (var stream = new StreamWriter(zip.CreateEntry("VapePet.exe").Open())) stream.Write("candidate");
+                using (var stream = new StreamWriter(zip.CreateEntry("../not-written.bin").Open())) stream.Write("ignored");
+            }
+            ReleaseUpdate.ExtractExecutable(archive, output);
+            Require(File.ReadAllText(output) == "candidate" && !File.Exists(Path.Combine(directory, "..", "not-written.bin")),
+                "ZIP wrote data outside selected EXE");
+        });
+        return checks;
     }
 
     static void Require(bool expected, string message)

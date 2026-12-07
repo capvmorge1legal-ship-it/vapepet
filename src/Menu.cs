@@ -303,6 +303,9 @@ partial class VapePet
         ToolStripMenuItem qw = new ToolStripMenuItem("Быстрые действия", Badge("⚡", Color.FromArgb(255, 157, 52)), delegate (object o, EventArgs e) { quickWidgetShow = !quickWidgetShow; ((ToolStripMenuItem)o).Checked = quickWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
         quickToggle = qw; qw.Checked = quickWidgetShow; MakeToggle(qw); sets.DropDownItems.Add(qw);
 
+        ToolStripMenuItem aw = new ToolStripMenuItem("ALIVE Monitor", Badge("◉", Color.FromArgb(76, 205, 218)), delegate (object o, EventArgs e) { aliveWidgetShow = !aliveWidgetShow; ((ToolStripMenuItem)o).Checked = aliveWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
+        aliveToggle = aw; aw.Checked = aliveWidgetShow; MakeToggle(aw); sets.DropDownItems.Add(aw);
+
         ToolStripMenuItem floatw = new ToolStripMenuItem("Свободные виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
         floatingToggle = floatw; floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
 
@@ -346,12 +349,12 @@ partial class VapePet
 
         sets.DropDownItems.Add(MenuHeader("Обновления"));
         ToolStripMenuItem au = new ToolStripMenuItem("Обновляться автоматически", null, delegate (object o, EventArgs e) { autoUpdate = !autoUpdate; ((ToolStripMenuItem)o).Checked = autoUpdate; SaveSettings(); });
-        au.Checked = autoUpdate && !Rc2Profile.Active; au.Enabled = !Rc2Profile.Active; MakeToggle(au); sets.DropDownItems.Add(au);
-        sets.DropDownItems.Add(new ToolStripMenuItem("Проверить обновления", Badge("↻", Color.FromArgb(80, 150, 230)), delegate { CheckUpdate(true); }) { Enabled = !Rc2Profile.Active });
+        au.Checked = autoUpdate; MakeToggle(au); sets.DropDownItems.Add(au);
+        sets.DropDownItems.Add(new ToolStripMenuItem("Проверить обновления", Badge("↻", Color.FromArgb(80, 150, 230)), delegate { CheckUpdate(true); }));
 
         sets.DropDownItems.Add(MenuHeader("О приложении"));
-        ToolStripMenuItem av = new ToolStripMenuItem("VapePet " + AppVersion); av.Enabled = false; sets.DropDownItems.Add(av);
-        sets.DropDownItems.Add(new ToolStripMenuItem("Репозиторий VapePet", Badge("↗", Color.FromArgb(80, 150, 230)), delegate { ShellOpen("https://github.com/" + UpdateRepo); }));
+        ToolStripMenuItem av = new ToolStripMenuItem("VapePet " + ReleaseUpdate.Current); av.Enabled = false; sets.DropDownItems.Add(av);
+        sets.DropDownItems.Add(new ToolStripMenuItem("Репозиторий VapePet", Badge("↗", Color.FromArgb(80, 150, 230)), delegate { ShellOpen("https://github.com/" + ReleaseUpdate.Repository); }));
 
         // --- пустые старые группы убрать
         foreach (string old in new string[] { "ИИ-ассистент", "Котик", "Полезное", "Интернет", "Отдых", "Сценарии" })
