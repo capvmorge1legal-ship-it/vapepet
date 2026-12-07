@@ -243,7 +243,7 @@ partial class VapePet
     AliveMonitorSnapshot aliveMonitorSnapshot;
     float aliveSmoothEnergy, aliveSmoothJoy, aliveSmoothCuriosity, aliveSmoothCalm;
     bool aliveSmoothInitialized;
-    int AliveHeight() => aliveWidgetExpanded ? 376 : 240;
+    int AliveHeight() => aliveWidgetExpanded ? 640 : 268;
     static Rectangle AliveExpand(int width) => new Rectangle(width - 80, 6, 22, 23);
     static Rectangle AliveLike(int width, int height) => new Rectangle(12, height - 34, (width - 30) / 2, 24);
     static Rectangle AliveDislike(int width, int height) => new Rectangle(18 + (width - 30) / 2, height - 34, (width - 30) / 2, 24);
@@ -346,24 +346,44 @@ partial class VapePet
         using (StringFormat ellipsis = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
         {
             g.DrawString(AlivePersonalityText(data.Personality) + " · " + AliveModeText(data.Mode), small, dim,
-                new RectangleF(13, 135, r.Width - 26, 18), ellipsis);
-            g.DrawString(AliveActionText(data.Action), semibold, text, new RectangleF(13, 154, r.Width - 26, 18), ellipsis);
+                new RectangleF(13, 133, r.Width - 26, 17), ellipsis);
+            g.DrawString(AliveActionText(data.Action), semibold, text, new RectangleF(13, 151, r.Width - 26, 17), ellipsis);
+            string phase = data.Phase switch { "Prepare" => "подготовка", "Perform" => "выполнение",
+                "Finish" => "завершение", "Recovery" => "восстановление", _ => "ожидание" };
+            g.DrawString(data.Animation + " · " + phase + (data.RemainingTicks > 0 ? " · " +
+                Math.Ceiling(data.RemainingTicks / 30.0).ToString("0") + " с" : ""), small, dim,
+                new RectangleF(13, 169, r.Width - 26, 17), ellipsis);
         }
-        TextRenderer.DrawText(g, "Причина: " + data.Reason, label, new Rectangle(13, 174, r.Width - 26, 28),
+        TextRenderer.DrawText(g, "Причина: " + data.Reason, label, new Rectangle(13, 188, r.Width - 26, 28),
             Color.FromArgb(157, 172, 194), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
 
         if (aliveWidgetExpanded)
         {
             string[] rows = {
                 "Память: " + AliveMemoryText(data.Memory),
-                "Завершено занятий: " + data.Completed,
-                "Пользовательских оценок: " + data.Feedback,
-                "Оперативная память: " + (data.RssBytes / 1048576.0).ToString("0.0") + " МБ",
+                "ALIVE завершено: " + data.Completed + " · оценки: " + data.Feedback,
+                "Анимации: " + data.AnimationCompleted + " / запусков " + data.AnimationStarted,
+                "Отмены: " + data.AnimationCancelled + " · пропуски: " + data.AnimationSkipped,
+                "Причина отмены: " + data.LastCancelReason,
+                "RAM: " + (data.RssBytes / 1048576.0).ToString("0.0") + " МБ · CPU: " +
+                    (data.CpuPercent >= 0 ? data.CpuPercent.ToString("0.0") + "%" : "—"),
                 "BPM: " + (data.Bpm > 0 ? data.Bpm.ToString("0.0") : "—") + " · уверенность " + ((int)Math.Round(data.TempoConfidence * 100)) + "%",
-                "Ошибки аудиозахвата: " + data.CaptureErrors
+                "Музыка: " + data.MusicProfile + " · циклы " + data.MusicCycles,
+                "Ошибки аудиозахвата: " + data.CaptureErrors + " · ручные: " + data.ManualCompleted
             };
             for (int i = 0; i < rows.Length; i++)
-                g.DrawString(rows[i], small, i == 5 && data.CaptureErrors > 0 ? Brushes.Salmon : dim, 13, 208 + i * 22);
+            {
+                Brush color = i == 8 && data.CaptureErrors > 0 || i == 3 && data.AnimationCancelled > 0 ? Brushes.Salmon : dim;
+                g.DrawString(rows[i], small, color, new RectangleF(13, 216 + i * 21, r.Width - 26, 18),
+                    new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+            }
+            TextRenderer.DrawText(g, "Привычки · " + data.Habits, label, new Rectangle(13, 408, r.Width - 26, 32),
+                Color.FromArgb(157, 172, 194), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            g.DrawString("Последние события анимаций", semibold, text, 13, 446);
+            int shown = Math.Min(7, data.AnimationHistory?.Length ?? 0);
+            for (int i = 0; i < shown; i++)
+                g.DrawString(data.AnimationHistory[i], label, dim, new RectangleF(13, 467 + i * 18, r.Width - 26, 16),
+                    new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
         }
 
         DrawAliveRatingButton(g, AliveLike(r.Width, r.Height), "Нравится", data.Enabled, true);
@@ -690,7 +710,7 @@ partial class VapePet
                         VapePetApp.Alive.AliveMode.Autonomous, VapePetApp.Alive.AlivePersonality.Curious, false);
                 p.RefreshAliveMonitor();
 
-                using (Bitmap bmp = new Bitmap(1000, 680, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                using (Bitmap bmp = new Bitmap(1000, 980, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;

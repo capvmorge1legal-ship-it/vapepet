@@ -38,6 +38,17 @@ static class VapePetProgram
             Environment.ExitCode = headlessStatus;
             return;
         }
+        if (args != null && args.Length == 3 && string.Equals(args[0], "--animation-preview", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Rc2Profile.SetUp(args[2])) { Environment.ExitCode = 2; return; }
+            Environment.ExitCode = VapePet.RenderAnimationPreview(args[1]);
+            return;
+        }
+        if (args != null && args.Length == 3 && string.Equals(args[0], "--settings-preview", StringComparison.OrdinalIgnoreCase))
+        {
+            Environment.ExitCode = Rc2Profile.SetUp(args[2]) ? VapePet.RenderSettingsPreview(args[1]) : 2;
+            return;
+        }
         if (args != null && args.Length > 0 && string.Equals(args[0], "--ui-preview", StringComparison.OrdinalIgnoreCase))
         {
             if (args.Length != 3 || !Rc2Profile.SetUp(args[2]))

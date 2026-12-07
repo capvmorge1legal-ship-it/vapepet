@@ -88,14 +88,12 @@ partial class VapePet
             g.RotateTransform((float)Math.Sin(tick * .33) * 8);
             return;
         }
-        if (AliveEnabled && aliveVisualAction is VapePetApp.Alive.AliveAction.Stretch or VapePetApp.Alive.AliveAction.Groom)
+        if (AliveEnabled)
         {
-            float phase = (tick - (aliveNextDecisionTick - 30) + motionAlpha) / 30f;
-            float activityMotion = MathF.Sin(Math.Clamp(phase, 0, 1) * MathF.PI);
-            if (aliveVisualAction == VapePetApp.Alive.AliveAction.Stretch)
-                g.ScaleTransform(1f - .04f * activityMotion, 1f + .11f * activityMotion);
-            else
-                g.RotateTransform(7 * activityMotion);
+            VapePetApp.Alive.AnimationPose life = AnimationRenderPose;
+            g.TranslateTransform(life.BodyX, life.BodyY);
+            g.RotateTransform(life.Rotation);
+            g.ScaleTransform(1f + life.ScaleX, 1f + life.ScaleY);
         }
         if (petPoseTime > 0)
         {

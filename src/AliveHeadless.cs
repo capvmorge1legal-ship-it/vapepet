@@ -66,11 +66,11 @@ internal static class AliveHeadless
                 version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
                 moduleVersionId = assembly.ManifestModule.ModuleVersionId,
                 startedUtc = DateTime.UtcNow - stopwatch.Elapsed,
-                suite = rc22 ? "RC2.2 command queue and updater" : test ? "ALIVE RC2 headless tests" : "ALIVE RC2 deterministic life simulation",
+                suite = rc22 ? "RC2.2 command queue and updater" : test ? "ALIVE Evolution + RC2 regression headless tests" : "ALIVE RC2 deterministic life simulation",
                 sandbox = "Dedicated temporary data beside the supplied report, no app startup",
                 pass,
                 fail,
-                notTested = new[] { "WinForms and visual behavior", "WASAPI endpoints and actual music", "Hotkeys and clipboard",
+                notTested = new[] { "Live WinForms interaction and desktop presentation", "WASAPI endpoints and actual music", "Hotkeys and clipboard",
                     "Browser bridge", "Microphone and voice", "External providers and Windows actions", "Interactive performance" },
                 metrics = new { elapsedMs = elapsed, cpuMs, logicalProcessors = Environment.ProcessorCount,
                     cpuPercentOfMachineCapacity = elapsed > 0 ? 100 * cpuMs / elapsed / Environment.ProcessorCount : 0,
@@ -295,6 +295,192 @@ internal static class AliveHeadless
             Run("VP-011 PCM frequency bands and silence", TestPcm);
             Run("VP-011 PCM beat detection and tempo", TestPcmBeat);
             Run("VP-011 batched PCM uses one stable timestamp per onset", TestBatchedOnset);
+            Run("EVO catalog has unique, scheduled and visibly parameterized animations", () =>
+            {
+                Require(AnimationCatalog.Items.Length >= 15, "insufficient base animation catalog");
+                Require(AnimationCatalog.Items.Select(item => item.Id).Distinct().Count() == AnimationCatalog.Items.Length,
+                    "duplicate animation ID");
+                foreach (AnimationDefinition item in AnimationCatalog.Items)
+                {
+                    Require(item.Duration >= 20 && item.Cooldown >= 0 && !string.IsNullOrWhiteSpace(item.Title),
+                        "invalid definition " + item.Id);
+                    AnimationPose pose = AnimationCatalog.Evaluate(item.Id, .37f, .9f, .4f, 100);
+                    Require(pose != default && !pose.ToString().Contains("NaN", StringComparison.Ordinal),
+                        "empty or invalid visual pose " + item.Id);
+                }
+                foreach (AliveAction action in Enum.GetValues<AliveAction>())
+                    Require(AnimationCatalog.Items.Any(item => item.Action == action && item.Category != AnimationCategory.Music),
+                        "ALIVE action has no visual mapping: " + action);
+            });
+            Run("EVO every animation traverses its full lifecycle exactly once", () =>
+            {
+                foreach (AnimationDefinition item in AnimationCatalog.Items)
+                {
+                    var scheduler = new AnimationScheduler(1000 + item.Id.Length);
+                    AnimationOrigin source = item.Category == AnimationCategory.Music ? AnimationOrigin.Music : AnimationOrigin.Autonomous;
+                    Require(scheduler.Start(item.Id, new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+                        new AliveEmotion(.8f, .6f, .6f, .6f), 2, false, false), source), "start rejected " + item.Id);
+                    var phases = new HashSet<AnimationPhase>();
+                    for (int i = 0; i < 1000 && scheduler.Active; i++)
+                    {
+                        scheduler.Tick(new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+                            new AliveEmotion(.8f, .6f, .6f, .6f), 2, false, false, i * .1f));
+                        scheduler.AcknowledgePresented(scheduler.Sample(1));
+                        phases.Add(scheduler.Phase);
+                    }
+                    Require(!scheduler.Active && scheduler.Completed == 1 && scheduler.Started == 1,
+                        "animation did not complete exactly once " + item.Id);
+                    Require(phases.Contains(AnimationPhase.Prepare) && phases.Contains(AnimationPhase.Perform) &&
+                        phases.Contains(AnimationPhase.Finish), "missing visible phase " + item.Id);
+                    if (source == AnimationOrigin.Autonomous)
+                        Require(scheduler.AutonomousCompleted == 1 && scheduler.PendingCompletion?.Action == item.Action &&
+                            phases.Contains(AnimationPhase.Recovery), "completion or recovery mismatch " + item.Id);
+                    else Require(scheduler.MusicCycles == 1 && scheduler.PendingCompletion == null,
+                        "music cycle leaked into autonomous completion " + item.Id);
+                }
+            });
+            Run("EVO completion waits for visual end and ALIVE acknowledges it once", () =>
+            {
+                var brain = new AliveBrain(4187);
+                var world = new AliveWorld(12, 0, false, false, false, false, false, false);
+                brain.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false);
+                var scheduler = new AnimationScheduler(9182);
+                Require(scheduler.StartAction(brain.State.Action, new AnimationContext(AlivePersonality.Balanced,
+                    AliveMode.Autonomous, brain.Emotion, 2, false, false), null), "no visual for brain decision");
+                long runId = scheduler.RunId;
+                bool completedBeforeVisual = false;
+                for (int step = 1; step < 1000 && brain.Completed == 0; step++)
+                {
+                    scheduler.Tick(new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+                        brain.Emotion, 2, false, false));
+                    scheduler.AcknowledgePresented(scheduler.Sample(1));
+                    if (step % 30 == 0)
+                    {
+                        AnimationCompletion? receipt = scheduler.PendingCompletion;
+                        AliveAction? end = receipt?.RunId == runId && receipt?.Action == brain.State.Action ? receipt?.Action : null;
+                        brain.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false,
+                            observedEnd: end, visualHold: scheduler.Active);
+                        if (end != null) scheduler.ConsumeCompletion(runId);
+                    }
+                    if (!scheduler.Active && scheduler.Completed == 0) completedBeforeVisual = brain.Completed > 0;
+                }
+                Require(!completedBeforeVisual && brain.Completed == 1 && scheduler.AutonomousCompleted == 1,
+                    "brain completed before the visual cycle or acknowledged it more than once");
+                long completed = brain.Completed;
+                brain.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false, visualHold: false);
+                Require(brain.Completed == completed, "visual completion was consumed twice");
+            });
+            Run("EVO cancel, skip and manual preview keep separate outcomes", () =>
+            {
+                var scheduler = new AnimationScheduler(42);
+                var context = new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+                    new AliveEmotion(.8f, .6f, .6f, .6f), 2, false, false);
+                scheduler.Start("groom_face", context, AnimationOrigin.Autonomous);
+                for (int i = 0; i < 20; i++) scheduler.Tick(context);
+                scheduler.Cancel("test interruption");
+                for (int i = 0; i < 1000 && scheduler.Active; i++) scheduler.Tick(context);
+                Require(scheduler.Cancelled == 1 && scheduler.Completed == 0 && scheduler.PendingCompletion == null &&
+                    scheduler.LastCancelReason == "test interruption", "cancel was counted as completion");
+                var disabled = new HashSet<string>(AnimationCatalog.Items.Select(item => item.Id));
+                Require(!scheduler.StartAction(AliveAction.Rest, context, disabled) && scheduler.Skipped == 1,
+                    "disabled animation was not skipped");
+                Require(scheduler.Start("joy", context, AnimationOrigin.Manual), "manual preview rejected");
+                DrivePresentation(scheduler, context);
+                Require(scheduler.ManualCompleted == 1 && scheduler.AutonomousCompleted == 0 &&
+                    scheduler.PendingCompletion == null, "manual preview contaminated autonomous statistics");
+            });
+            Run("EVO priority, recency and bounded diagnostics", () =>
+            {
+                var scheduler = new AnimationScheduler(77);
+                var context = new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+                    new AliveEmotion(.8f, .6f, .6f, .6f), 2, false, false);
+                scheduler.Start("joy", context, AnimationOrigin.Manual);
+                Require(!scheduler.Start("groom_face", context, AnimationOrigin.Manual) && scheduler.CurrentId == "joy" &&
+                    scheduler.Skipped == 1, "lower priority replaced the active animation");
+                scheduler.StopManual();
+                for (int i = 0; i < 1000 && scheduler.Active; i++) scheduler.Tick(context);
+                for (int i = 0; i < 70; i++)
+                {
+                    scheduler.Start("surprise", context, AnimationOrigin.Manual);
+                    DrivePresentation(scheduler, context);
+                }
+                Require(scheduler.History().Length <= 64 && scheduler.ManualCompleted == 70,
+                    "unbounded animation diagnostics or missing completions");
+            });
+            Run("EVO idle micro-motion and smooth finite transitions", () =>
+            {
+                var scheduler = new AnimationScheduler(11);
+                var context = new AnimationContext(AlivePersonality.Calm, AliveMode.Autonomous,
+                    new AliveEmotion(.5f, .5f, .5f, .8f), 2, false, false);
+                scheduler.Tick(context);
+                AnimationPose first = scheduler.Frame;
+                scheduler.Tick(context);
+                Require(first != scheduler.Frame, "idle cat is completely frozen");
+                scheduler.Start("shake_fur", context, AnimationOrigin.Manual);
+                for (int i = 0; i < 400; i++)
+                {
+                    scheduler.Tick(context);
+                    string pose = scheduler.Render(.5f).ToString();
+                    Require(!pose.Contains("NaN", StringComparison.Ordinal) && !pose.Contains("Infinity", StringComparison.Ordinal),
+                        "non-finite transition");
+                }
+            });
+            Run("EVO music profiles have distinct full movement cycles", () =>
+            {
+                var dances = AnimationCatalog.Items.Where(item => item.Category == AnimationCategory.Music).ToArray();
+                Require(dances.Length == 8, "not all music profiles have choreography");
+                var signatures = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var dance in dances)
+                {
+                    var samples = new List<string>();
+                    for (int i = 0; i < 32; i++)
+                        samples.Add(AnimationCatalog.Evaluate(dance.Id, i / 31f, i / 31f * MathF.Tau * 2,
+                            i % 4 == 0 ? .7f : 0, i).ToString());
+                    Require(signatures.Add(string.Join("|", samples)), "duplicate full music cycle " + dance.Id);
+                }
+            });
+            Run("EVO brain visualHold preserves legacy behavior by default", () =>
+            {
+                var held = new AliveBrain(4187);
+                var control = new AliveBrain(4187);
+                var world = new AliveWorld(12, 0, false, false, false, false, false, false);
+                held.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false);
+                control.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false);
+                for (int i = 0; i < 50; i++)
+                {
+                    held.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false, visualHold: true);
+                    control.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false);
+                }
+                Require(held.Completed == 0 && held.State.Remaining == 1 && control.Completed > 0,
+                    "visual hold did not defer internal completion");
+                held.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false,
+                    observedEnd: held.State.Action, visualHold: true);
+                Require(held.Completed == 1, "observed visual end was not acknowledged");
+            });
+            Run("EVO low-energy walk starts and skipped decisions never complete", () =>
+            {
+                var lowEnergy = new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+                    new AliveEmotion(.05f, .5f, .5f, .5f), 2, false, false);
+                var walking = new AnimationScheduler(512);
+                Require(walking.StartAction(AliveAction.Walk, lowEnergy, null) && walking.CurrentId == "walk",
+                    "walk was rejected at low energy");
+                var brain = new AliveBrain(4187);
+                var world = new AliveWorld(12, 0, false, false, false, false, false, false);
+                brain.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false);
+                var scheduler = new AnimationScheduler(513);
+                var disabled = new HashSet<string>(AnimationCatalog.Items.Select(item => item.Id));
+                Require(!scheduler.StartAction(brain.State.Action, lowEnergy, disabled) && scheduler.PendingCompletion == null,
+                    "disabled decision unexpectedly acquired a visual completion");
+                long completed = brain.Completed, cancelled = brain.Cancelled;
+                brain.Interrupt(AlivePriority.Autonomous, world.Context, "Анимация пропущена: нет доступного варианта");
+                brain.Advance(world, AliveMode.Autonomous, AlivePersonality.Balanced, false,
+                    visualHold: scheduler.AutonomousActive);
+                Require(brain.Completed == completed && brain.Cancelled == cancelled + 1,
+                    "skipped visual was counted as a completed brain activity");
+            });
+            Run("EVO requires continuous frame receipts for the same run", TestAnimationReceiptCoverage);
+            Run("EVO Studio phase and origin statistics are isolated", TestAnimationOriginIsolation);
+
             Run("Browser commands preserve FIFO, IDs and acknowledgements", () =>
             {
                 var queue = new BrowserCommandQueue();
@@ -364,6 +550,8 @@ internal static class AliveHeadless
                 File.WriteAllText(dedicatedKey, new string('B', 64));
                 Require(VapePet.BrowserMusicKeyPath(legacy) == dedicatedKey, "dedicated extension key lost priority");
             });
+            // Install the bitmap test's disposable application profile only after checking headless startup isolation.
+            Run("EVO offscreen drawing: presentation gate, curl and gait cancel, decision pause", () => VapePet.CheckAnimationRendering(parent));
             return checks;
         }
         finally
@@ -504,6 +692,107 @@ internal static class AliveHeadless
                 "ZIP wrote data outside selected EXE");
         });
         return checks;
+    }
+
+    static void DrivePresentation(AnimationScheduler scheduler, AnimationContext context)
+    {
+        for (int tick = 0; scheduler.Active && tick < 1000; tick++)
+        {
+            scheduler.Tick(context);
+            scheduler.AcknowledgePresented(scheduler.Sample(1));
+        }
+    }
+
+    static void TestAnimationReceiptCoverage()
+    {
+        var context = new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+            new AliveEmotion(.8f, .6f, .6f, .6f), 2, false, false);
+        var scheduler = new AnimationScheduler(765);
+        Require(scheduler.Start("groom_face", context, AnimationOrigin.Autonomous), "start failed");
+        for (int tick = 0; scheduler.Active && tick < 1000; tick++) scheduler.Tick(context);
+        Require(!scheduler.Active && scheduler.Completed == 0 && scheduler.Cancelled == 1 &&
+            scheduler.PendingCompletion == null, "zero rendered frames completed or never expired");
+
+        Require(scheduler.Start("groom_face", context, AnimationOrigin.Autonomous), "sparse run failed to start");
+        for (int tick = 0; scheduler.Active && tick < 1000; tick++)
+        {
+            scheduler.Tick(context);
+            if (tick < 30 || tick > 45) scheduler.AcknowledgePresented(scheduler.Sample(1));
+        }
+        Require(scheduler.Completed == 0 && scheduler.Cancelled == 2, "large gap in Perform still completed");
+
+        Require(scheduler.Start("groom_face", context, AnimationOrigin.Autonomous), "replacement setup failed");
+        for (int tick = 0; tick < 20; tick++) scheduler.Tick(context);
+        AnimationRenderSample old = scheduler.Sample(.73f);
+        scheduler.AcknowledgePresented(old);
+        scheduler.Tick(context);
+        scheduler.Cancel("передача управления");
+        Require(scheduler.Sample(0).Pose == old.Pose, "cancel jumps from the last presented pose");
+        Require(scheduler.Start("groom_face", context, AnimationOrigin.Manual), "replacement failed");
+        Require(old.RunId != scheduler.RunId, "replacement reused the previous run ID");
+        for (int tick = 0; scheduler.Active && tick < 1000; tick++)
+        {
+            scheduler.Tick(context);
+            AnimationRenderSample next = scheduler.Sample(1);
+            scheduler.AcknowledgePresented(next with { RunId = old.RunId });
+        }
+        Require(scheduler.ManualCompleted == 0 && scheduler.AutonomousCompleted == 0 &&
+            scheduler.Cancelled == 4 && scheduler.PendingCompletion == null,
+            "stale receipts crossed animation ownership");
+    }
+
+    static void TestAnimationOriginIsolation()
+    {
+        var context = new AnimationContext(AlivePersonality.Balanced, AliveMode.Autonomous,
+            new AliveEmotion(.85f, .6f, .6f, .6f), 2, false, false);
+        var scheduler = new AnimationScheduler(765);
+        var control = new AnimationScheduler(765);
+        Require(scheduler.Start("walk", context, AnimationOrigin.Manual), "manual walk failed");
+        DrivePresentation(scheduler, context);
+        Require(!scheduler.Start("missing", context, AnimationOrigin.Manual), "unknown manual id accepted");
+        Require(scheduler.Start("joy", context, AnimationOrigin.Interaction), "interaction failed to start");
+        scheduler.Cancel("тест", countImmediately: true);
+
+        AnimationScheduler.OriginStatistics auto = scheduler.Stats(AnimationOrigin.Autonomous);
+        Require(auto.Started == 0 && auto.Completed == 0 && auto.Skipped == 0 && auto.Cancelled == 0 &&
+            scheduler.History(AnimationOrigin.Autonomous).Length == 0 && scheduler.PendingCompletion == null,
+            "user activity leaked into autonomous counters or history");
+        Require(scheduler.StartAction(AliveAction.Walk, context, null) &&
+            control.StartAction(AliveAction.Walk, context, null), "manual use set an autonomous cooldown");
+        scheduler.Cancel("тест", countImmediately: true);
+        control.Cancel("тест", countImmediately: true);
+        Require(scheduler.StartAction(AliveAction.Explore, context, null) &&
+            control.StartAction(AliveAction.Explore, context, null) &&
+            scheduler.CurrentId == control.CurrentId, "manual use altered autonomous selection");
+
+        var first = new AnimationScheduler(1);
+        var second = new AnimationScheduler(1);
+        foreach (AnimationDefinition dance in AnimationCatalog.Items.Where(item => item.Category == AnimationCategory.Music))
+        {
+            Require(first.Start(dance.Id, context, AnimationOrigin.Manual) &&
+                second.Start(dance.Id, context with { ExternalPhase = 6f, Accent = .8f }, AnimationOrigin.Manual),
+                "Studio rejected " + dance.Id);
+            var positions = new HashSet<AnimationPose>();
+            for (int tick = 0; first.Active && tick < 1000; tick++)
+            {
+                first.Tick(context);
+                second.Tick(context with { ExternalPhase = 6f, Accent = .8f });
+                Require(first.Frame == second.Frame, "Studio phase reads the real music context");
+                if (first.Phase == AnimationPhase.Perform) positions.Add(first.Frame);
+                first.AcknowledgePresented(first.Sample(1));
+                second.AcknowledgePresented(second.Sample(1));
+            }
+            Require(positions.Count > 10, "synthetic phase is static for " + dance.Id);
+        }
+        Require(first.ManualCompleted == 8 && first.MusicCycles == 0 && first.AutonomousCompleted == 0,
+            "musical Studio previews leaked into other completion counters");
+
+        Require(first.Start("dance_rock", context, AnimationOrigin.Manual) &&
+            first.Start("dance_techno", context, AnimationOrigin.Music) &&
+            !first.Start("dance_rock", context, AnimationOrigin.Manual) &&
+            first.Origin == AnimationOrigin.Music &&
+            first.Stats(AnimationOrigin.Manual).Cancelled == 1 && first.Stats(AnimationOrigin.Manual).Skipped == 1,
+            "real music did not preempt or reject Studio previews");
     }
 
     static void Require(bool expected, string message)

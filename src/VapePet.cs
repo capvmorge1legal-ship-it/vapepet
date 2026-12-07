@@ -132,6 +132,11 @@ public partial class VapePet : Form
     void FillMonitorMenu(ToolStripMenuItem mon)
     {
         mon.DropDownItems.Clear();
+        if (uiPreviewData)
+        {
+            mon.DropDownItems.Add(new ToolStripMenuItem("Основной · 1920×1080") { Checked = true });
+            return;
+        }
         Screen cur = PetScreen; int n = 1;
         foreach (Screen sc in Screen.AllScreens)
         {
@@ -368,6 +373,7 @@ public partial class VapePet : Form
     
             }
             double interval = MenuOpen ? 198.0 : (calmT >= 15 ? 99.0 : frameMs);
+            if (AliveEnabled && animationScheduler.Active) interval = Math.Min(interval, logicMs);
             if (now - lastFrameMs + 0.5 < interval) return;
             // Advance deadline without accumulating timer rounding drift.
             lastFrameMs = now - Math.Min(interval, Math.Max(0, now - lastFrameMs - interval));

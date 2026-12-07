@@ -13,6 +13,8 @@ partial class VapePet
         public bool AliveLearning { get; set; }
         public AliveMode AliveMode { get; set; }
         public AlivePersonality AlivePersonality { get; set; }
+        public int AnimationActivity { get; set; } = 2;
+        public string[] DisabledAnimations { get; set; } = Array.Empty<string>();
         public float Frost { get; set; } = -10;
         public float Cold { get; set; } = 5;
         public float Cool { get; set; } = 15;

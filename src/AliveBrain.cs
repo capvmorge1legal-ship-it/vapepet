@@ -54,7 +54,7 @@ internal sealed class AliveBrain
     public AliveEvent[] History() => history.ToArray();
 
     public void Advance(AliveWorld world, AliveMode mode, AlivePersonality personality, bool learning,
-        AliveSignal signal = AliveSignal.None, AliveAction? observedEnd = null)
+        AliveSignal signal = AliveSignal.None, AliveAction? observedEnd = null, bool visualHold = false)
     {
         Steps++;
         if (signal != AliveSignal.None) ApplyFeedback(signal, learning);
@@ -70,7 +70,13 @@ internal sealed class AliveBrain
         }
 
         suppressed = false;
-        int remaining = observedEnd == state.Action ? 0 : state.Remaining - 1;
+        bool completedVisually = observedEnd == state.Action;
+        if (visualHold && state.Remaining > 0 && !completedVisually)
+        {
+            state = state with { Context = world.Context, Remaining = Math.Max(1, state.Remaining - 1) };
+            return;
+        }
+        int remaining = completedVisually ? 0 : state.Remaining - 1;
         if (remaining > 0)
         {
             state = state with { Context = world.Context, Remaining = remaining };

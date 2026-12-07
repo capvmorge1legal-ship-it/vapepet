@@ -318,6 +318,8 @@ partial class VapePet
         AddPetLifeSettings(sets.DropDownItems);
         sets.DropDownItems.Add("День рождения кота…", null, delegate { AskPetBirthday(); });
         AddAliveOptions(sets);
+        AddAliveInteractions(sets);
+        AddAnimationStudio(sets);
 
         sets.DropDownItems.Add(MenuHeader("Погода"));
         ToolStripMenuItem wx = Take("Погода") as ToolStripMenuItem;

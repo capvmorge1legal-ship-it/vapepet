@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using VapePetApp.Alive;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -130,10 +131,12 @@ partial class VapePet
             buf = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb);
         }
         long pf = prof ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+        var animationSample = animationScheduler.Sample(motionAlpha);
+        bool drewPlayer;
         using (Graphics g = Graphics.FromImage(buf))
         {
             g.Clear(Color.Transparent);
-            DrawAll(g);
+            drewPlayer = DrawAll(g);
         }
         if (prof) { ProfAdd(1, pf); pf = System.Diagnostics.Stopwatch.GetTimestamp(); }
         Bitmap outB = buf;
@@ -175,8 +178,15 @@ partial class VapePet
             }
         }
         if (prof) { ProfAdd(2, pf); pf = System.Diagnostics.Stopwatch.GetTimestamp(); }
-        PushLayered(hudBuf);
+        bool presented = PushLayered(hudBuf);
+        ConfirmAnimationPresentation(animationSample, drewPlayer, presented, Visible && !fsHidden && !me.Hidden);
         if (prof) ProfAdd(3, pf);
+    }
+
+    void ConfirmAnimationPresentation(AnimationRenderSample sample, bool drewPlayer, bool presented, bool visible)
+    {
+        if (drewPlayer && presented && visible)
+            animationScheduler.AcknowledgePresented(sample);
     }
 
     Bitmap hudCache; Rectangle hudRect; int hudAge; bool hudDirty = true, hudWasOn;
@@ -219,8 +229,9 @@ partial class VapePet
         profN = 0; for (int i = 0; i < profT.Length; i++) profT[i] = 0;
     }
 
-    void DrawAll(Graphics g)
+    bool DrawAll(Graphics g)
     {
+        bool drewPlayer = false;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -235,7 +246,7 @@ partial class VapePet
         {
             DrawPartyBack(g);
             foreach (Cat c in guests) if (c.Swimming) DrawCat(g, c);
-            if (me.Swimming) DrawCat(g, me);
+            if (me.Swimming) drewPlayer = DrawCat(g, me);
             DrawPoolFront(g);
         }
 
@@ -266,9 +277,14 @@ partial class VapePet
         foreach (Cat c in guests) if (!c.Swimming) zl.Add(c);
         if (!me.Swimming) zl.Add(me);
         for (int i = 1; i < zl.Count; i++) { Cat t = zl[i]; int j = i - 1; while (j >= 0 && zl[j].Z > t.Z) { zl[j + 1] = zl[j]; j--; } zl[j + 1] = t; }
-        foreach (Cat c in zl) DrawCat(g, c);
+        foreach (Cat c in zl)
+        {
+            bool drawn = DrawCat(g, c);
+            if (c == me) drewPlayer = drawn;
+        }
         DrawPetEvent(g);
         DrawPetLifeProps(g);
+        DrawAnimationProps(g);
 
         if (mode == 2 && pendingMode < 0 && me.Sitting) DrawHose(g);
         if (mode == 5 && omonPhase == 1) DrawJailFront(g);
@@ -332,6 +348,7 @@ partial class VapePet
             using (SolidBrush b = new SolidBrush(Alpha(tc, (int)(255 * k))))
                 g.DrawString(f.Text, fnt, b, x + U(1.2f), y + U(0.4f));
         }
+        return drewPlayer;
     }
 
     // ---------- котик (на двух лапах) ----------
@@ -446,13 +463,27 @@ partial class VapePet
         }
     }
 
-    void DrawCat(Graphics g, Cat c)
+    bool DrawCat(Graphics g, Cat c)
     {
+        if (c.Hidden) return false;
         GraphicsState gs = g.Save();
-        int outfit = c.Outfit, hat = c.Hat; Color c1 = c.C1, c2 = c.C2, hatC = c.HatC; bool chain = c.Chain;
-        try { ApplyMusicClothes(c); DrawCatZ(g, c); }
-        catch (Exception ex) { GuardLog("рисование кота", ex); }
-        finally { c.Outfit = outfit; c.Hat = hat; c.C1 = c1; c.C2 = c2; c.HatC = hatC; c.Chain = chain; g.Restore(gs); }
+        int outfit = c.Outfit, hat = c.Hat;
+        Color c1 = c.C1, c2 = c.C2, hatC = c.HatC;
+        bool chain = c.Chain;
+        try
+        {
+            ApplyMusicClothes(c);
+            DrawCatZ(g, c);
+            float extent = U(60) * c.Scale * ZK(c.Z);
+            float ground = Ground + ZY(c.Z) - c.Y;
+            return g.IsVisible(new RectangleF(c.X - extent, ground - 2 * extent, 2 * extent, 2 * extent));
+        }
+        catch (Exception ex) { GuardLog("рисование кота", ex); return false; }
+        finally
+        {
+            c.Outfit = outfit; c.Hat = hat; c.C1 = c1; c.C2 = c2; c.HatC = hatC; c.Chain = chain;
+            g.Restore(gs);
+        }
     }
 
     void DrawCatZ(Graphics g, Cat c)
@@ -533,8 +564,9 @@ partial class VapePet
     void NEars(Graphics g, Cat c, Pen pen, float dx)
     {
         int ph = (tick + c.Id * 97) % 260;
-        float tw = ph < 7 ? (float)Math.Sin(ph / 7f * Math.PI) : 0;
-        float droop = c.SweatT > 0 || c.Shake > 0 ? 1f : 0f;
+        VapePetApp.Alive.AnimationPose life = c == me && AliveEnabled ? AnimationRenderPose : default;
+        float tw = (ph < 7 ? (float)Math.Sin(ph / 7f * Math.PI) : 0) + life.Ear;
+        float droop = c.SweatT > 0 || c.Shake > 0 ? 1f : Math.Max(0, -life.Ear);
         if (c == me && droop == 0)
         {
             AliveVisual expression = AliveOverlay;
@@ -565,6 +597,7 @@ partial class VapePet
     void NFace(Graphics g, Cat c, Pen thin, float dx, int emo, bool blink)
     {
         Color dk = Color.FromArgb(50, 36, 30);
+        VapePetApp.Alive.AnimationPose life = c == me && AliveEnabled ? AnimationRenderPose : default;
         using (SolidBrush b = new SolidBrush(c.BellyC)) g.FillEllipse(b, dx - 18, -73, 36, 23);
         bool puffing = c.Vape && c.PuffT > 55;
         if (puffing)
@@ -572,7 +605,9 @@ partial class VapePet
             using (Pen cp = new Pen(Color.FromArgb(150, InkC), 1.2f))
                 for (int k = -1; k <= 1; k += 2) { RectangleF cr = new RectangleF(dx + k * 17 - 8, -73, 16, 14); g.FillEllipse(b, cr); g.DrawArc(cp, cr, k > 0 ? -60 : 120, 120); }
         using (SolidBrush b = new SolidBrush(Color.FromArgb(puffing ? 160 : 110, 250, 130, 130))) { g.FillEllipse(b, dx - 26, -70, 10, 6.5f); g.FillEllipse(b, dx + 16, -70, 10, 6.5f); }
-        float look = (c.Walking || c.ZMove) ? 0 : (float)Math.Round(Math.Sin((tick + c.Id * 53) * 0.017) * 1.3) * 1.3f;
+        float gaze = (float)Math.Round(Math.Sin((tick + c.Id * 53) * 0.017) * 1.3) * 1.3f;
+        float gazeWeight = UsesAliveGait(c, life) ? 1 - life.Gait : c.Walking || c.ZMove ? 0f : 1f;
+        float look = gaze * gazeWeight + life.Look;
         using (Pen ep = new Pen(dk, 2f))
         {
             ep.StartCap = LineCap.Round; ep.EndCap = LineCap.Round;
@@ -596,7 +631,7 @@ partial class VapePet
             }
         }
         using (SolidBrush b = new SolidBrush(Color.FromArgb(236, 120, 120))) using (GraphicsPath p = NPoly(dx - 3, -67.5f, dx + 3, -67.5f, dx, -64)) g.FillPath(b, p);
-        if (c.Vape)
+        if (c.Vape && life.Mouth == 0)
         {
             bool on = c.PuffT > 55;
             GraphicsState vs = g.Save();
@@ -607,6 +642,24 @@ partial class VapePet
             using (SolidBrush b = new SolidBrush(on ? Color.FromArgb(150, 255, 255) : Color.FromArgb(70, 200, 220))) g.FillEllipse(b, 17.5f, -1.6f, 3.4f, 3.2f);
             using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 32, 40))) g.FillRectangle(b, 23.4f, -2.2f, 1.2f, 4.4f);
             g.Restore(vs);
+        }
+        else if (life.Mouth == 2)
+        {
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 50, 56))) g.FillEllipse(b, dx - 4, -64, 8, 4.5f);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(238, 132, 145))) g.FillEllipse(b, dx - 2.5f, -61.5f, 5, 4);
+            g.DrawArc(thin, dx - 2.5f, -61.5f, 5, 4, 0, 180);
+        }
+        else if (life.Mouth == 3)
+        {
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(92, 39, 48))) g.FillEllipse(b, dx - 5, -66, 10, 12);
+            g.DrawEllipse(thin, dx - 5, -66, 10, 12);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(225, 116, 132))) g.FillEllipse(b, dx - 3, -58.5f, 6, 3.5f);
+        }
+        else if (life.Mouth == 4)
+        {
+            g.DrawArc(thin, dx - 5, -65, 5, 5, 0, 180);
+            g.DrawArc(thin, dx, -65, 5, 5, 0, 180);
+            g.DrawArc(thin, dx - 2.5f, -62, 5, 3, 0, 180);
         }
         else if (emo == 2) { using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 50, 56))) g.FillEllipse(b, dx - 4, -63.6f, 8, 5.6f); g.DrawEllipse(thin, dx - 4, -63.6f, 8, 5.6f); }
         else if (emo == 1) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 60, 70))) g.FillPie(b, dx - 5, -68, 10, 9, 0, 180); g.DrawArc(thin, dx - 5, -68, 10, 9, 0, 180); g.DrawLine(thin, dx - 5, -63.5f, dx + 5, -63.5f); }
@@ -721,14 +774,80 @@ partial class VapePet
     void DrawCatBase(Graphics g, Cat c)
     {
         if (c.Hidden) return;
+        AnimationPose life = c == me && AliveEnabled ? AnimationRenderPose : default;
+        float curl = c.Lying ? 1f : Math.Clamp(life.Curl, 0f, 1f);
         bool low = c.Sitting || c.Swimming;
-        if (c.Lying) Shadow(g, c.X + c.Dir * U(11) * c.Scale, U(26) * c.Scale);
-        else if (!low) Shadow(g, c.X, U(12) * c.Scale * Math.Max(0.4f, 1 - c.Y / U(40)));
+        float facing = Math.Clamp((curl - .2f) / .6f, 0, 1);
+        facing *= facing * (3 - 2 * facing);
+        if (!low && facing > 0 && facing < 1)
+            DrawCurlFacing(g, c, life, curl, facing);
+        else
+            DrawCatPose(g, c, life, curl, facing >= 1);
+    }
+
+    unsafe void DrawCurlFacing(Graphics target, Cat cat, AnimationPose pose, float curl, float facing)
+    {
+        // The standing renderer uses a discrete facing. Blend those silhouettes in a cat-sized surface
+        // while keeping the rotation and the other body transforms identical in both passes.
+        int radius = Math.Max(1, (int)Math.Ceiling(U(92) * cat.Scale));
+        Rectangle bounds = new Rectangle((int)Math.Floor(cat.X) - radius,
+            (int)Math.Floor(Ground - cat.Y) - radius, radius * 2, radius * 2);
+        using var upright = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppPArgb);
+        using var sideways = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppPArgb);
+
+        void PaintLayer(Bitmap layer, bool lyingFacing)
+        {
+            using Graphics g = Graphics.FromImage(layer);
+            g.SmoothingMode = target.SmoothingMode;
+            g.PixelOffsetMode = target.PixelOffsetMode;
+            g.TextRenderingHint = target.TextRenderingHint;
+            g.TranslateTransform(-bounds.X, -bounds.Y);
+            DrawCatPose(g, cat, pose, curl, lyingFacing);
+        }
+
+        PaintLayer(upright, false);
+        PaintLayer(sideways, true);
+        curView = facing >= .5f ? 1 : cat.View;
+
+        Rectangle pixels = new Rectangle(Point.Empty, upright.Size);
+        BitmapData first = upright.LockBits(pixels, ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
+        try
+        {
+            BitmapData second = sideways.LockBits(pixels, ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            try
+            {
+                int weight = (int)MathF.Round(facing * 256);
+                // Combine premultiplied channels in one pass so opaque overlap stays opaque.
+                for (int y = 0; y < pixels.Height; y++)
+                {
+                    byte* dst = (byte*)first.Scan0 + y * first.Stride;
+                    byte* src = (byte*)second.Scan0 + y * second.Stride;
+                    for (int i = 0; i < pixels.Width * 4; i++)
+                        dst[i] = (byte)((dst[i] * (256 - weight) + src[i] * weight + 128) >> 8);
+                }
+            }
+            finally { sideways.UnlockBits(second); }
+        }
+        finally { upright.UnlockBits(first); }
+
+        target.DrawImageUnscaled(upright, bounds.Location);
+    }
+
+    bool UsesAliveGait(Cat cat, AnimationPose pose) => cat == me && AliveEnabled &&
+        (animationScheduler.OwnsGait || pose.Gait > 0);
+
+    void DrawCatPose(Graphics g, Cat c, AnimationPose life, float curl, bool lyingFacing)
+    {
+        bool low = c.Sitting || c.Swimming;
+        float shadow = low ? 0f : U(12) * c.Scale * Math.Max(0.4f, 1 - c.Y / U(40));
+        shadow = float.Lerp(shadow, U(26) * c.Scale, curl);
+        if (shadow > 0)
+            Shadow(g, c.X + c.Dir * U(11) * c.Scale * curl, shadow);
 
         GraphicsState st = g.Save();
         float shx = c.Shake > 0 ? (float)Math.Sin(tick * 2.1) * U(0.6f) : 0;
-        if (c == me && mode == 0 && dayOutfit == 6 && !c.Lying)
-            shx += (float)Math.Sin(tick * 1.2) * U(.22f);
+        if (c == me && mode == 0 && dayOutfit == 6)
+            shx += (float)Math.Sin(tick * 1.2) * U(.22f) * (1 - curl);
         g.TranslateTransform(c.X + shx, Ground - c.Y);
         g.ScaleTransform(c.Dir * u * c.Scale, u * c.Scale);
         ApplyPetPose(g, c);
@@ -737,62 +856,71 @@ partial class VapePet
             float change = 1 - Math.Abs(changingOutfit - 9) / 9f;
             g.ScaleTransform(1 + .10f * change, 1 - .18f * change);
         }
-        if (c.Lying) { g.TranslateTransform(0, -4.2f); g.RotateTransform(90); }
+        if (curl > 0) { g.TranslateTransform(0, -4.2f * curl); g.RotateTransform(90 * curl); }
         if (low) g.TranslateTransform(0, 3.5f);
 
-        int view = (c.Lying || low) ? 1 : c.View; curView = view;
+        int view = (lyingFacing || low) ? 1 : c.View; curView = view;
         Color fur = c.MainC, belly = c.BellyC, shadeC = Dark(fur, 0.84f);
         Color ink = Color.FromArgb(34, 26, 28);
         int o = c.Outfit; Color c1 = c.C1, c2 = c.C2;
         int pants = PantsType(o);
         Color pantsC = (o == 3) ? c1 : (o == 6 ? c1 : c2);
-        bool walking = (c.Walking || c.ZMove) && !c.Jumping && !c.Stiff && !low && !c.Lying;
+        bool legacyWalking = (c.Walking || c.ZMove) && !c.Jumping && !c.Stiff && !low && curl < 1;
+        bool aliveGait = UsesAliveGait(c, life);
+        float gait = aliveGait ? life.Gait : legacyWalking ? 1f : 0f;
+        bool walking = gait > 0;
         MusicMotion music = DrawMusicMotion(c);
         int emo = c.AngryT > 0 ? 2 : (c.SweatT > 0 || c.Shake > 0 ? 3 : (c.HappyT > 0 || (c == me && musicT > 0) ? 1 : 0));
         if (c == me && MusicVisible && c.AngryT <= 0 && c.SweatT <= 0 && c.Shake <= 0)
             emo = MusicStyle == 5 || MusicStyle == 2 ? 1 : 0;
+        if (life.Expression is 1 or 2 or 3) emo = life.Expression;
         float visualTick = tick - 1f + motionAlpha;
-        float ph = (visualTick + c.Id * 10) * 0.42f;
-        float sw = walking ? (float)Math.Sin(ph) : music.Step;
-        float bob = walking ? Math.Abs((float)Math.Sin(ph)) * 3f : (float)Math.Sin(visualTick * 0.07f + c.Id) * 0.8f + 0.8f + music.Bob;
-        float tw = (float)Math.Sin((visualTick + c.Id * 37) * (walking ? 0.2f : (c.HappyT > 0 ? 0.32f : 0.075f))) * (c.AngryT > 0 ? 1.6f : 1f) + (walking ? 0.4f : 0) + music.Tail;
+        float gaitTick = aliveGait ? life.GaitTick : visualTick;
+        float ph = (gaitTick + c.Id * 10) * 0.42f;
+        float step = (float)Math.Sin(ph);
+        float swayTail = (float)Math.Sin((visualTick + c.Id * 37) * (c.HappyT > 0 ? 0.32f : 0.075f));
+        float stepTail = (float)Math.Sin((gaitTick + c.Id * 37) * 0.2f);
+        float restBob = (float)Math.Sin(visualTick * 0.07f + c.Id) * 0.8f + 0.8f + music.Bob;
+        float sw = float.Lerp(music.Step, step, gait) + life.Step;
+        float bob = float.Lerp(restBob, Math.Abs(step) * 3f, gait) + life.Bob;
+        float tw = float.Lerp(swayTail, stepTail, gait) * (c.AngryT > 0 ? 1.6f : 1f) + .4f * gait + music.Tail + life.Tail;
         AliveVisual expression = c == me ? AliveOverlay : default;
         if (emo == 0 && !MusicVisible && expression.Blend * expression.Smile > .65f) emo = 1;
         tw += expression.Blend * (expression.Emotion.Curiosity - .5f) * MathF.Sin(visualTick * .11f);
-        bool blink = c.PuffT > 55 || (c.BlinkT > 0 && (c.BlinkT <= 6 ? true : (c.BlinkT > 13 || (c.BlinkT > 6 && c.BlinkT <= 9))));
+        bool blink = life.Blink > .55f || c.PuffT > 55 || (c.BlinkT > 0 && (c.BlinkT <= 6 ? true : (c.BlinkT > 13 || (c.BlinkT > 6 && c.BlinkT <= 9))));
         bool umb = WantsUmbrella(c), hold = c.Hold != ' ';
         Color armC = HasSleeves(o) ? c1 : fur, armD = Dark(armC, 0.84f);
         Color legC = pants == 2 ? pantsC : fur, legD = Dark(legC, 0.84f);
-        bool reach = view == 2 && c == me && !c.Walking && !c.ZMove && !hold && ShopScene;
+        bool reach = view == 2 && c == me && !(aliveGait ? walking : c.Walking || c.ZMove) && !hold && ShopScene;
         if (o == 22) DrawCape(g, c);
 
         GraphicsState ks = g.Save();
         float sx = 1, sy = 1;
-        if (!c.Lying)
+        if (curl < 1)
         {
             float br = (float)Math.Sin(visualTick * 0.085f + c.Id);
-            if (!walking && !c.Jumping)
+            if (gait < 1 && !c.Jumping)
             {
-                float breathing = br * (1 + expression.Blend * (expression.Emotion.Energy - .5f) * .5f);
+                float breathing = br * (1 + expression.Blend * (expression.Emotion.Energy - .5f) * .5f) * (1 - gait);
                 sy += .018f * breathing;
                 sx -= .012f * breathing;
             }
-            if (walking) { float contact = 1 - Math.Abs((float)Math.Sin(ph)); sy -= 0.05f * contact; sx += 0.04f * contact; }
+            if (walking) { float contact = (1 - Math.Abs(step)) * gait; sy -= 0.05f * contact; sx += 0.04f * contact; }
             if (c.Jumping) { float jt = Math.Min(1f, c.JT / (float)Math.Max(1, c.JDur)); float st2 = Math.Abs((float)Math.Cos(Math.PI * jt)); sy += 0.11f * st2; sx -= 0.07f * st2; }
             if (c.LandT > 0) { float lk = c.LandT / 8f; lk = lk * lk; sy -= 0.17f * lk; sx += 0.13f * lk; }
             if (c.HappyT > 0) { float hk = (float)Math.Sin(c.HappyT * 0.6f); sy += 0.05f * hk; sx -= 0.035f * hk; }
             if (c.StompT > 0) { float hk = Math.Abs((float)Math.Sin(c.StompT * 0.42f)); sy -= 0.07f * (1 - hk); sx += 0.05f * (1 - hk); }
             if (c.TurnT > 0) sx *= 1 - 0.32f * (float)Math.Sin(Math.PI * (1 - c.TurnT / 6f));
         }
-        g.ScaleTransform(sx, sy);
-        float headY = walking ? (float)Math.Sin(ph * 2 - 1.3f) * 2.2f : 0;
-        float headR = c.Lying || low ? 0 : (walking ? (float)Math.Sin(ph) * 2.6f
-            : (c.HappyT > 0 ? (float)Math.Sin(visualTick * 0.28f) * 8f
-            : (c.AngryT > 0 ? (float)Math.Sin(visualTick * 0.9f) * 3f
-            : (c.Shake > 0 || c.SweatT > 0 ? (float)Math.Sin(visualTick * 1.7f) * 2.5f
-            : (float)Math.Sin((visualTick + c.Id * 41) * 0.022f) * 3.5f))));
-        headY += music.HeadDip;
-        headR += music.HeadTilt;
+        g.ScaleTransform(float.Lerp(sx, 1, curl), float.Lerp(sy, 1, curl));
+        float headY = (float)Math.Sin(ph * 2 - 1.3f) * 2.2f * gait;
+        float restHead = c.HappyT > 0 ? (float)Math.Sin(visualTick * 0.28f) * 8f
+            : c.AngryT > 0 ? (float)Math.Sin(visualTick * 0.9f) * 3f
+            : c.Shake > 0 || c.SweatT > 0 ? (float)Math.Sin(visualTick * 1.7f) * 2.5f
+            : (float)Math.Sin((visualTick + c.Id * 41) * 0.022f) * 3.5f;
+        float headR = low ? 0 : float.Lerp(restHead, step * 2.6f, gait);
+        headY += music.HeadDip + life.HeadY;
+        headR = headR * (1 - curl) + music.HeadTilt + life.HeadRotation;
         if (view == 2) headR *= 0.5f;
         g.ScaleTransform(NK, NK);
         using (Pen pen = new Pen(ink, 3.3f))
@@ -800,37 +928,46 @@ partial class VapePet
         {
             pen.LineJoin = LineJoin.Round; pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round; thin.StartCap = LineCap.Round; thin.EndCap = LineCap.Round;
             Color sh = Color.FromArgb(150, shadeC), ash = Color.FromArgb(150, armD), lsh = Color.FromArgb(150, legD);
-            float ll = Math.Max(0, sw) * 5, lr = Math.Max(0, -sw) * 5;
+            float ll = Math.Max(0, sw) * 5 + life.LegL * 5, lr = Math.Max(0, -sw) * 5 + life.LegR * 5;
             float legHeight = 17 - music.Crouch * 8;
             if (view == 0)
             {
                 NTail(g, c, ink, 16, -20, 1, tw);
                 NBlob(g, RoundRect(-16, -legHeight - ll, 13, legHeight, 5.5f), legC, lsh, pen); NBlob(g, RoundRect(3, -legHeight - lr, 13, legHeight, 5.5f), legC, lsh, pen); NToes(g, c, thin, -9.5f, -ll); NToes(g, c, thin, 9.5f, -lr);
-                g.TranslateTransform(music.Sway, -bob);
-                bool pocket = c.Outfit == 1 && !walking && !hold && !umb && c.HappyT == 0 && !c.Cuffed && c.AngryT == 0;
+                g.TranslateTransform(music.Sway + life.Sway, -bob);
+                bool pocket = c.Outfit == 1 && !walking && !hold && !umb && c.HappyT == 0 && !c.Cuffed && c.AngryT == 0 &&
+                    Math.Abs(life.ArmL) + Math.Abs(life.ArmR) < .1f;
                 if (pocket) { NBlob(g, NEll(-27, -48, 12, 22), armC, ash, pen); NBlob(g, NEll(15, -48, 12, 22), armC, ash, pen); }
-                else if (!c.Cuffed) NBlob(g, NEll(-30, -47 + sw * 2, 12, 21), armC, ash, pen);
+                else if (!c.Cuffed)
+                {
+                    GraphicsState la = g.Save(); g.TranslateTransform(-24, -42); g.RotateTransform(life.ArmL); g.TranslateTransform(24, 42);
+                    NBlob(g, NEll(-30, -47 + sw * 2, 12, 21), armC, ash, pen); g.Restore(la);
+                }
                 NBlob(g, NEll(-22, -52, 44, 43), fur, sh, pen);
                 using (SolidBrush b = new SolidBrush(belly)) g.FillEllipse(b, -13, -44, 26, 31);
                 NOutfit(g, c, pen, -22, -52, 44, 43);
-                GraphicsState hs = g.Save(); g.TranslateTransform(0, -50 + headY); g.RotateTransform(headR); g.ScaleTransform(1.1f, 1.1f); g.TranslateTransform(0, 50); NEars(g, c, pen, 0); NBlob(g, NEll(-31, -97, 62, 50), fur, sh, pen); NStripes(g, c, 0);
+                GraphicsState hs = g.Save(); g.TranslateTransform(life.HeadX, -50 + headY); g.RotateTransform(headR); g.ScaleTransform(1.1f, 1.1f); g.TranslateTransform(0, 50); NEars(g, c, pen, 0); NBlob(g, NEll(-31, -97, 62, 50), fur, sh, pen); NStripes(g, c, 0);
                 NFace(g, c, thin, 0, emo, blink);
                 NHead(g, c, 0); g.Restore(hs);
                 if (c.Cuffed) { }
-                else if (umb || c.HappyT > 0) NBlob(g, NEll(18, -72 - (c.HappyT > 0 ? Math.Abs((float)Math.Sin(tick * 0.5)) * 4 : 0), 12, 25), armC, ash, pen);
+                else if (umb || c.HappyT > 0 && Math.Abs(life.ArmR) < .1f) NBlob(g, NEll(18, -72 - (c.HappyT > 0 ? Math.Abs((float)Math.Sin(tick * 0.5)) * 4 : 0), 12, 25), armC, ash, pen);
                 else if (hold) NBlob(g, NEll(17, -47, 13, 18), armC, ash, pen);
-                else if (!pocket) NBlob(g, NEll(18, -47 - sw * 2, 12, 21), armC, ash, pen);
+                else if (!pocket)
+                {
+                    GraphicsState ra = g.Save(); g.TranslateTransform(24, -42); g.RotateTransform(life.ArmR); g.TranslateTransform(-24, 42);
+                    NBlob(g, NEll(18, -47 - sw * 2, 12, 21), armC, ash, pen); g.Restore(ra);
+                }
             }
             else if (view == 2)
             {
                 NBlob(g, RoundRect(-16, -legHeight - ll, 13, legHeight, 5.5f), legC, lsh, pen); NBlob(g, RoundRect(3, -legHeight - lr, 13, legHeight, 5.5f), legC, lsh, pen); NToes(g, c, thin, -9.5f, -ll); NToes(g, c, thin, 9.5f, -lr);
-                g.TranslateTransform(music.Sway, -bob);
+                g.TranslateTransform(music.Sway + life.Sway, -bob);
                 NBlob(g, NEll(-30, -47 + sw * 2, 12, 21), armC, ash, pen);
                 if (reach) NBlob(g, NEll(18, -76, 12, 27), armC, ash, pen); else NBlob(g, NEll(18, -47 - sw * 2, 12, 21), armC, ash, pen);
                 NBlob(g, NEll(-22, -52, 44, 43), fur, sh, pen);
                 if (c.Stripes && o == 0) using (Pen sp = new Pen(shadeC, 3.2f)) { sp.StartCap = LineCap.Round; sp.EndCap = LineCap.Round; for (int i = -1; i <= 1; i++) g.DrawLine(sp, -9, -36 + i * 8, 9, -36 + i * 8); }
                 NOutfit(g, c, pen, -22, -52, 44, 43);
-                GraphicsState hs = g.Save(); g.TranslateTransform(0, -50 + headY); g.RotateTransform(headR); g.ScaleTransform(1.1f, 1.1f); g.TranslateTransform(0, 50); NEars(g, c, pen, 0); NBlob(g, NEll(-31, -97, 62, 50), fur, sh, pen); NStripes(g, c, 0);
+                GraphicsState hs = g.Save(); g.TranslateTransform(life.HeadX, -50 + headY); g.RotateTransform(headR); g.ScaleTransform(1.1f, 1.1f); g.TranslateTransform(0, 50); NEars(g, c, pen, 0); NBlob(g, NEll(-31, -97, 62, 50), fur, sh, pen); NStripes(g, c, 0);
                 if (c.Stripes && !c.Bald) using (Pen sp = new Pen(shadeC, 3.2f)) { sp.StartCap = LineCap.Round; sp.EndCap = LineCap.Round; g.DrawLine(sp, -8, -72, 8, -72); g.DrawLine(sp, -6, -64, 6, -64); }
                 NHead(g, c, 0); g.Restore(hs);
                 NTail(g, c, ink, 0, -16, tw * 0.35f, tw);
@@ -848,11 +985,11 @@ partial class VapePet
                 {
                     NBlob(g, RoundRect(-3 - sw * 8, -legHeight - lr * 1.3f, 13, legHeight, 5.5f), legD, Color.Empty, pen); NBlob(g, RoundRect(-9 + sw * 8, -legHeight - ll * 1.3f, 13, legHeight, 5.5f), legC, lsh, pen);
                 }
-                g.TranslateTransform(music.Sway, -bob);
+                g.TranslateTransform(music.Sway + life.Sway, -bob);
                 NBlob(g, NEll(-19, -52, 40, 43), fur, sh, pen);
                 using (SolidBrush b = new SolidBrush(belly)) g.FillEllipse(b, -2, -44, 20, 31);
                 NOutfit(g, c, pen, -19, -52, 40, 43);
-                GraphicsState hs = g.Save(); g.TranslateTransform(0, -50 + headY); g.RotateTransform(headR); g.ScaleTransform(1.1f, 1.1f); g.TranslateTransform(0, 50); NEars(g, c, pen, 5); NBlob(g, NEll(-26, -97, 62, 50), fur, sh, pen); NStripes(g, c, 3);
+                GraphicsState hs = g.Save(); g.TranslateTransform(life.HeadX, -50 + headY); g.RotateTransform(headR); g.ScaleTransform(1.1f, 1.1f); g.TranslateTransform(0, 50); NEars(g, c, pen, 5); NBlob(g, NEll(-26, -97, 62, 50), fur, sh, pen); NStripes(g, c, 3);
                 NFace(g, c, thin, 11, emo, blink);
                 NHead(g, c, 5); g.Restore(hs);
                 if (c.Cuffed) NBlob(g, NEll(-27, -45, 12, 18), armC, ash, pen);
@@ -864,7 +1001,7 @@ partial class VapePet
             }
         }
         if (c == me && mode == 0 && pendingMode < 0 && dayOutfit == 6 && IsFreezing &&
-            !low && !c.Lying && !hold && !umb && !c.Cuffed && c.HappyT == 0 && c.AngryT == 0)
+            !low && !lyingFacing && !hold && !umb && !c.Cuffed && c.HappyT == 0 && c.AngryT == 0)
         {
             Color knit = Color.FromArgb(190, 113, 110), shade = Color.FromArgb(120, 81, 46, 67);
             using var mittenOutline = new Pen(ink, 1.6f);
@@ -880,7 +1017,7 @@ partial class VapePet
         if (umb) { g.TranslateTransform(music.Sway * NK, -bob * NK); DrawUmbrella(g, c); }
         g.Restore(st);
 
-        if (c.Outfit == 11 && !c.Lying && fntTiny != null)
+        if (c.Outfit == 11 && !lyingFacing && fntTiny != null)
         {
             PointF tp = Local(c, 0.3f, -9.6f);
             using (StringFormat sf = new StringFormat()) { sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center; using (SolidBrush b = new SolidBrush(Color.White)) g.DrawString("ОМОН", fntTiny, b, tp.X, tp.Y, sf); }

@@ -71,7 +71,7 @@ partial class VapePet
         finally { ReleaseDC(IntPtr.Zero, screenDc); }
     }
 
-    void PushLayered(Bitmap bmp)
+    bool PushLayered(Bitmap bmp)
     {
         bool ok = false;
         if (!dibBroken && EnsureDib(bmp.Width, bmp.Height))
@@ -89,6 +89,7 @@ partial class VapePet
         if (!ok) ok = PushLayeredOld(bmp);
         if (ok) presentFails = 0;
         else if (++presentFails % 30 == 1) { FreeDib(); dibBroken = false; }
+        return ok;
     }
 
     bool Present(IntPtr srcDc, int w, int h)
