@@ -197,6 +197,7 @@ internal sealed class AnimationScheduler
     int firstPerformAge, lastPerformAge, cancelAge, cancelTicks;
     bool presented, preparePresented, finishPresented, performGap, cancelling, offline;
     string cancelReason;
+    bool alphaPlayback;
 
     internal sealed class OriginStatistics
     {
@@ -297,7 +298,10 @@ internal sealed class AnimationScheduler
     public bool StartOffline(string id, AnimationContext value, AnimationOrigin source) =>
         Start(id, value, source, offlineRun: true);
 
-    bool Start(string id, AnimationContext value, AnimationOrigin source, bool offlineRun)
+    public bool StartAlpha(string id, AnimationContext context, AnimationOrigin source, int durationTicks) =>
+        Start(id,context,source,offlineRun:false,durationTicks);
+
+    bool Start(string id, AnimationContext value, AnimationOrigin source, bool offlineRun, int durationTicks = 0)
     {
         AnimationDefinition definition = AnimationCatalog.Find(id);
         bool musicDefinition = definition?.Category == AnimationCategory.Music;
@@ -313,6 +317,7 @@ internal sealed class AnimationScheduler
         if (current != null)
             FinishRun(false, cancelReason ?? "Переход к " + definition.Title);
         current = definition;
+        alphaPlayback = durationTicks>0;
         origin = source;
         offline = offlineRun;
         RunId = ++nextRunId;
@@ -328,6 +333,13 @@ internal sealed class AnimationScheduler
         prepare = Math.Max(5, perform / 9);
         finish = Math.Max(6, perform / 10);
         recovery = musicDefinition ? 0 : Math.Clamp((5 - Math.Clamp(value.Activity, 0, 4)) * 5, 4, 28);
+        if (durationTicks > 0)
+        {
+            prepare = Math.Max(2,durationTicks / 6);
+            finish = Math.Max(3,durationTicks / 5);
+            recovery = 1;
+            perform = Math.Max(4,durationTicks - prepare - finish - recovery);
+        }
         transitionFrom = previous = frame = from;
         previousPhase = Phase = AnimationPhase.Prepare;
 
@@ -374,6 +386,7 @@ internal sealed class AnimationScheduler
         float accent = MusicPreview && !offline ? .5f + .5f * MathF.Cos(phase) : value.Accent;
         float progress = Math.Clamp((age - prepare) / (float)perform, 0, 1);
         AnimationPose target = AnimationCatalog.Evaluate(current.Id, progress, phase, accent, Ticks);
+        if (alphaPlayback) target=AnimationPose.Scale(target,.6f+.2f*Math.Clamp(value.Activity,0,4));
         if (OwnsGait && value.Walking) target = target with { Gait = 1, GaitTick = value.GaitTick };
         if (age < prepare)
         {

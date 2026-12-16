@@ -1,3 +1,4 @@
+extern alias Foundation;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -185,8 +186,10 @@ partial class VapePet
 
     void ConfirmAnimationPresentation(AnimationRenderSample sample, bool drewPlayer, bool presented, bool visible)
     {
-        if (drewPlayer && presented && visible)
-            animationScheduler.AcknowledgePresented(sample);
+        if (!drewPlayer || !presented || !visible) return;
+        if (alphaSession != null)
+            alphaSession.Host.Presented(sample,Foundation::VapePet.Core.ExecutionEvidence.Live);
+        else animationScheduler.AcknowledgePresented(sample);
     }
 
     Bitmap hudCache; Rectangle hudRect; int hudAge; bool hudDirty = true, hudWasOn;
@@ -205,11 +208,11 @@ partial class VapePet
         {
             g.Clear(Color.Transparent);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (on && !floatingWidgets) { DrawWeatherWidget(g); DrawHud(g); } else panelHits.Clear();
+            if (on && !floatingWidgets && alphaSession == null) { DrawWeatherWidget(g); DrawHud(g); } else panelHits.Clear();
         }
         RectangleF r = RectangleF.Empty;
-        if (on && !floatingWidgets && WxVisible) r = WidgetRect();
-        if (on && !floatingWidgets && !panelCardRect.IsEmpty) r = r.IsEmpty ? panelCardRect : RectangleF.Union(r, panelCardRect);
+        if (on && !floatingWidgets && alphaSession == null && WxVisible) r = WidgetRect();
+        if (on && !floatingWidgets && alphaSession == null && !panelCardRect.IsEmpty) r = r.IsEmpty ? panelCardRect : RectangleF.Union(r, panelCardRect);
         Rectangle ri = Rectangle.Round(RectangleF.Inflate(r, 3, 3));
         ri.Intersect(new Rectangle(0, 0, Width, Height));
         hudRect = ri;

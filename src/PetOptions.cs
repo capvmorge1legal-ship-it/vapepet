@@ -8,6 +8,9 @@ partial class VapePet
     sealed class PetOptions
     {
         public bool AliveEnabled { get; set; }
+        public bool AlphaAutonomy { get; set; } = true;
+        public int AlphaFrequency { get; set; } = 1;
+        public int AlphaIndependence { get; set; } = 2;
         public bool AliveEmotions { get; set; } = true;
         public bool AlivePersistence { get; set; }
         public bool AliveLearning { get; set; }
@@ -50,7 +53,7 @@ partial class VapePet
 
     void SavePetOptions()
     {
-        try { File.WriteAllText(PetOptionsPath, JsonSerializer.Serialize(petOptions, new JsonSerializerOptions { WriteIndented = true })); }
+        try { Rc2Profile.SaveSettingsText("VapePet_life.json", JsonSerializer.Serialize(petOptions, new JsonSerializerOptions { WriteIndented = true })); }
         catch (IOException) { }
     }
 }

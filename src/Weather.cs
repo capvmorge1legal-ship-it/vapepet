@@ -166,12 +166,12 @@ partial class VapePet
             sl.Add("links=1");
             foreach (string[] l in links) sl.Add("link=" + l[0].Replace("|", "/") + "|" + l[1]);
             sl.Add("layout_hotkey=" + ((int)layoutHotkey).ToString(CultureInfo.InvariantCulture));
-            File.WriteAllLines(SettingsPath, sl.ToArray(), Encoding.UTF8);
+            Rc2Profile.SaveSettingsText("VapePet.txt",string.Join(Environment.NewLine,sl)+Environment.NewLine);
         }
         catch { }
     }
 
-    static Point? ParseWidgetPoint(string value)
+    internal static Point? ParseWidgetPoint(string value)
     {
         try
         {
@@ -183,7 +183,7 @@ partial class VapePet
         catch { }
         return null;
     }
-    static string WidgetPoint(Point? p) => p == Point.Empty ? "@0,0" : p.HasValue ? p.Value.X + "," + p.Value.Y : "0,0";
+    internal static string WidgetPoint(Point? p) => p == Point.Empty ? "@0,0" : p.HasValue ? p.Value.X + "," + p.Value.Y : "0,0";
     static Size ParseWidgetSize(string value)
     {
         try
@@ -223,7 +223,7 @@ partial class VapePet
         if (wxBusy || IsDisposed) return;
         wxBusy = true; lastWxFetchTick = tick;
         double lat = wxLat, lon = wxLon;
-        bool locate = wxAutoCity && liveWeather == null;
+        bool locate = alphaSession == null && wxAutoCity && liveWeather == null;
         int request = ++weatherRequest;
         if (liveWeather == null) TryLoadWeatherCache(WeatherCachePath);
         ThreadPool.QueueUserWorkItem(delegate

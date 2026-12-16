@@ -9,6 +9,7 @@ partial class VapePet
 {
     void QuickScreenshot()
     {
+        if (Rc2Profile.Active) return;
         try
         {
             Rectangle vr = SystemInformation.VirtualScreen;
@@ -29,12 +30,14 @@ partial class VapePet
 
     void QuickRecord()
     {
+        if (Rc2Profile.Active) return;
         try { ShellOpen("ms-gamebar:"); }
         catch (Exception ex) { GuardLog("запись экрана", ex); }
     }
 
     void QuickNote()
     {
+        if (Rc2Profile.Active) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe") { UseShellExecute = true }); }
         catch (Exception ex) { GuardLog("заметка", ex); }
     }

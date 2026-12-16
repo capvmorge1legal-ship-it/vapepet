@@ -35,7 +35,7 @@ partial class VapePet
 
     void MediaTick()
     {
-        if (!browserMusicStarted)
+        if (alphaSession == null && !browserMusicStarted)
         {
             browserMusicStarted = true;
             StartBrowserMusic();
@@ -59,7 +59,7 @@ partial class VapePet
 
     async void MediaRefresh()
     {
-        if (mediaBusy || mediaManager == null) return;
+        if (IsDisposed || Disposing || mediaBusy || mediaManager == null) return;
         long browserGeneration;
         lock (browserMusicLock)
         {
@@ -83,7 +83,7 @@ partial class VapePet
                 return;
             }
             var p = await s.TryGetMediaPropertiesAsync();
-            if (FreshBrowserMusic() || BrowserMusicGeneration() != browserGeneration || FindMediaSession() != s) return;
+            if (IsDisposed || Disposing || FreshBrowserMusic() || BrowserMusicGeneration() != browserGeneration || FindMediaSession() != s) return;
             if (p?.Thumbnail != null)
             {
                 try
@@ -102,7 +102,7 @@ partial class VapePet
                 }
                 catch { }
             }
-            if (FreshBrowserMusic() || BrowserMusicGeneration() != browserGeneration || FindMediaSession() != s) return;
+            if (IsDisposed || Disposing || FreshBrowserMusic() || BrowserMusicGeneration() != browserGeneration || FindMediaSession() != s) return;
             var pi = s.GetPlaybackInfo();
             var tl = s.GetTimelineProperties();
             lock (browserMusicLock)

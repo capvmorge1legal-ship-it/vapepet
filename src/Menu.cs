@@ -223,14 +223,14 @@ partial class VapePet
         ToolStripMenuItem networkWidget = new ToolStripMenuItem("Показывать панель VPN и интернета", null, delegate (object o, EventArgs e)
         {
             panelShow = !panelShow;
-            if (panelShow) floatingWidgets = true;
+            if (panelShow && alphaSession==null) floatingWidgets = true;
             ((ToolStripMenuItem)o).Checked = panelShow;
             SaveSettings();
             EnsureFloatingWidgets();
             SyncFloatingVisibility();
         });
         mainNetworkToggle = networkWidget;
-        networkWidget.Checked = panelShow && floatingWidgets;
+        networkWidget.Checked = panelShow;
         MakeToggle(networkWidget);
         network.DropDownItems.Add(networkWidget);
         network.DropDownItems.Add("Открыть VPN", Badge("↗", Color.FromArgb(70, 170, 120)), delegate { OpenVpnApp(); });
@@ -306,7 +306,7 @@ partial class VapePet
         ToolStripMenuItem aw = new ToolStripMenuItem("ALIVE Monitor", Badge("◉", Color.FromArgb(76, 205, 218)), delegate (object o, EventArgs e) { aliveWidgetShow = !aliveWidgetShow; ((ToolStripMenuItem)o).Checked = aliveWidgetShow; SaveSettings(); SyncFloatingVisibility(); });
         aliveToggle = aw; aw.Checked = aliveWidgetShow; MakeToggle(aw); sets.DropDownItems.Add(aw);
 
-        ToolStripMenuItem floatw = new ToolStripMenuItem("Свободные виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { floatingWidgets = !floatingWidgets; ((ToolStripMenuItem)o).Checked = floatingWidgets; SaveSettings(); SyncFloatingVisibility(); HudChanged(); });
+        ToolStripMenuItem floatw = new ToolStripMenuItem("Свободные виджеты", Badge("↔", Color.FromArgb(35, 205, 200)), delegate (object o, EventArgs e) { ToggleWidgetPlacement(); });
         floatingToggle = floatw; floatw.Checked = floatingWidgets; MakeToggle(floatw); sets.DropDownItems.Add(floatw);
 
         sets.DropDownItems.Add(MenuHeader("Котик"));

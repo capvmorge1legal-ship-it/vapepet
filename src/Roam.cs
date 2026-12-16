@@ -167,6 +167,7 @@ partial class VapePet
 
     public bool StartRoam(bool force)
     {
+        if (Rc2Profile.Active) return false;
         if (roaming || mode != 0 || pendingMode >= 0 || egg != null || dragging || musicT > 0 || movieT > 0 || aiBusy) return false;
         if (me.Jumping || me.Sitting || me.Hidden) return false;
         rc = me.Clone();

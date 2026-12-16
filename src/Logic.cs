@@ -18,6 +18,7 @@ partial class VapePet
     // ================= логика =================
     void SetMode(int m)
     {
+        if (alphaSession != null) return;
         if (roaming) EndRoam();
         if (chasing) EndChase();
         sleeping = false; coffeeT = 0; yawnT = 0; partyPending = 0;
@@ -82,6 +83,13 @@ partial class VapePet
         tick++;
         if (tick % 60 == 0) PlaceWindow();
         TickAlive();
+        if (alphaSession != null)
+        {
+            if (musicWidgetShow && !fsHidden) MediaTick();
+            WidgetsTick();
+            UpdateCat(me);
+            return;
+        }
 
         if (pendingMode >= 0)
         {

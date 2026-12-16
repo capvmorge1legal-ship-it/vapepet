@@ -19,21 +19,24 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
-    <Version>4.1.0</Version>
-    <InformationalVersion>4.1.0-ALIVE-RC1</InformationalVersion>
+    <Version>5.0.0-alpha.2</Version>
+    <InformationalVersion>5.0.0-Alpha.2</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="phrases.json" LogicalName="VapePet.Phrases" />
     <EmbeddedResource Include="assets/ui/*.png" LogicalName="VapePet.UI.%(Filename)%(Extension)" />
-    <Compile Remove="bin/**;obj/**;dist/**;tests/**" />
+    <Compile Remove="bin/**;obj/**;dist/**;tests/**;foundation/**" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="foundation/VapePet.Simulation/VapePet.Simulation.csproj" Aliases="Foundation" />
+    <ProjectReference Include="foundation/VapePet.Core/VapePet.Core.csproj" Aliases="Foundation" />
+    <ProjectReference Include="foundation/VapePet.Intelligence/VapePet.Intelligence.csproj" Aliases="Foundation" />
+    <ProjectReference Include="foundation/VapePet.Memory/VapePet.Memory.csproj" Aliases="Foundation" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageReference Include="System.Speech" Version="10.0.0" />
   </ItemGroup>
 </Project>

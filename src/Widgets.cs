@@ -9,7 +9,7 @@ using System.Windows.Forms;
 partial class VapePet
 {
     FloatingWidget weatherFloat, infoFloat, musicFloat, quickFloat, aliveFloat;
-    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false, aliveWidgetShow = false;
+    public bool floatingWidgets = true, musicWidgetShow = true, quickWidgetShow = false, aliveWidgetShow = true;
     public Point? weatherWidgetPos, infoWidgetPos, musicWidgetPos, quickWidgetPos, aliveWidgetPos;
     public Size weatherWidgetSize = Size.Empty, infoWidgetSize = Size.Empty, musicWidgetSize = Size.Empty, quickWidgetSize = Size.Empty;
     public bool aliveWidgetExpanded;
@@ -20,7 +20,9 @@ partial class VapePet
     bool showWidgetBounds;
     Point? widgetRowPosition;
     Point widgetRowDisplayPosition;
-    bool HasWidgetRow => widgetRowPosition.HasValue;
+    bool AlphaDocked => alphaSession != null && !floatingWidgets;
+    bool WidgetsAllowed => !fsHidden && (floatingWidgets || alphaSession != null);
+    bool HasWidgetRow => widgetRowPosition.HasValue && !AlphaDocked;
     bool widgetRowPinned;
     bool widgetRowVertical;
     int widgetsTick;
@@ -39,6 +41,7 @@ partial class VapePet
 
     void ToggleWidgetRow(FloatingWidget source)
     {
+        if (AlphaDocked) return;
         if (widgetRowPosition.HasValue)
         {
             widgetRowPosition = null;
@@ -68,6 +71,15 @@ partial class VapePet
 
     void PositionWidgetRow()
     {
+        if (AlphaDocked)
+        {
+            var visible = new List<FloatingWidget>(VisibleWidgets());
+            var positions = DockWidgets(PetScreen.WorkingArea,visible.ConvertAll(widget=>widget.Size),
+                Math.Max(6,(int)Math.Round(12*DeviceDpi/96f)));
+            for(int i=0;i<visible.Count;i++)
+                if(visible[i].Location!=positions[i])visible[i].Location=positions[i];
+            return;
+        }
         if (!widgetRowPosition.HasValue) return;
         int gap = Math.Max(1, (int)Math.Round(6 * DeviceDpi / 96f));
         int width = 0, height = 0;
@@ -102,6 +114,57 @@ partial class VapePet
         }
     }
 
+    void PositionFreshAlphaWidgets()
+    {
+        if(alphaSession==null || AlphaDocked || HasWidgetRow)return;
+        var widgets = new List<FloatingWidget>(VisibleWidgets());
+        var positions=DockWidgets(PetScreen.WorkingArea,widgets.ConvertAll(widget=>widget.Size),
+            Math.Max(6,(int)Math.Round(12*DeviceDpi/96f)));
+        for(int i=0;i<widgets.Count;i++)
+        {
+            var widget=widgets[i];
+            Point? saved=ReferenceEquals(widget,weatherFloat)?weatherWidgetPos:
+                ReferenceEquals(widget,infoFloat)?infoWidgetPos:
+                ReferenceEquals(widget,musicFloat)?musicWidgetPos:
+                ReferenceEquals(widget,aliveFloat)?aliveWidgetPos:quickWidgetPos;
+            if(!saved.HasValue && !widget.LayoutInProgress && widget.Location!=positions[i])widget.Location=positions[i];
+        }
+    }
+
+    internal static Point FitWidget(Rectangle area,Point origin,Size size) => new(
+        Math.Clamp(origin.X,area.Left,Math.Max(area.Left,area.Right-size.Width)),
+        Math.Clamp(origin.Y,area.Top,Math.Max(area.Top,area.Bottom-size.Height)));
+
+    internal static Point[] DockWidgets(Rectangle area,IReadOnlyList<Size> sizes,int gap)
+    {
+        var positions=new Point[sizes.Count];
+        if(sizes.Count==0)return positions;
+        int widest=0;
+        foreach(var size in sizes)widest=Math.Max(widest,size.Width);
+        int right=area.Right-gap, top=area.Top+gap;
+        for(int i=0;i<sizes.Count;i++)
+        {
+            var size=sizes[i];
+            if(i>0&&top+size.Height>area.Bottom-gap)
+            {
+                top=area.Top+gap;
+                right-=widest+gap;
+            }
+            positions[i]=FitWidget(area,new Point(right-size.Width,top),size);
+            top+=size.Height+gap;
+        }
+        return positions;
+    }
+
+    void ToggleWidgetPlacement()
+    {
+        floatingWidgets=!floatingWidgets;
+        if(floatingWidgets&&alphaSession!=null)DisposeFloatingWidgets();
+        EnsureFloatingWidgets();
+        SaveSettings();
+        HudChanged();
+    }
+
     void SetWidgetRowDirection(FloatingWidget source, bool vertical)
     {
         widgetRowVertical = vertical;
@@ -113,18 +176,18 @@ partial class VapePet
 
     void EnsureFloatingWidgets()
     {
-        if (!floatingWidgets || fsHidden) { HideFloatingWidgets(); return; }
-        if (weatherFloat == null || weatherFloat.IsDisposed)
+        if (!WidgetsAllowed) { ShowFloatingWidgets(); return; }
+        if (wxShow && (weatherFloat == null || weatherFloat.IsDisposed))
             weatherFloat = NewWidget("weather", new Size(240, 112), weatherWidgetPos, weatherWidgetSize, DrawWeatherFloat, delegate { wxShow = false; SaveSettings(); HudChanged(); });
-        if (infoFloat == null || infoFloat.IsDisposed)
+        if (panelShow && (infoFloat == null || infoFloat.IsDisposed))
             infoFloat = NewWidget("info", new Size(240, InfoHeight()), infoWidgetPos, infoWidgetSize, DrawInfoFloat, delegate { panelShow = false; SaveSettings(); HudChanged(); });
-        if (musicFloat == null || musicFloat.IsDisposed)
+        if (musicWidgetShow && (musicFloat == null || musicFloat.IsDisposed))
             musicFloat = NewWidget("music", new Size(200, MusicCardHeight), musicWidgetPos, Size.Empty, DrawMusicFloat, delegate { musicWidgetShow = false; SaveSettings(); });
-        if (quickFloat == null || quickFloat.IsDisposed)
+        if (quickWidgetShow && (quickFloat == null || quickFloat.IsDisposed))
             quickFloat = NewWidget("quick", new Size(280, 158), quickWidgetPos, quickWidgetSize, DrawQuickFloat, delegate { quickWidgetShow = false; SaveSettings(); });
-        if (aliveFloat == null || aliveFloat.IsDisposed)
+        if (aliveWidgetShow && (aliveFloat == null || aliveFloat.IsDisposed))
             aliveFloat = NewWidget("alive", new Size(240, AliveHeight()), aliveWidgetPos, Size.Empty, DrawAliveFloat, delegate { aliveWidgetShow = false; SaveSettings(); });
-        SyncFloatingVisibility();
+        ShowFloatingWidgets();
     }
 
     FloatingWidget NewWidget(string id, Size baseSize, Point? saved, Size savedSize, Action<Graphics, Rectangle> draw, Action hide)
@@ -140,7 +203,7 @@ partial class VapePet
         else pos = new Point(wa.Right - actualSize.Width - 24, wa.Top + 262);
         FloatingWidget w = new FloatingWidget(this, id, baseSize, actualSize, pos, draw, hide);
         w.LayoutChanged = delegate (Point p, Size? size) {
-            if (!widgetRowPosition.HasValue)
+            if (!widgetRowPosition.HasValue && !AlphaDocked)
             {
                 if (id == "weather") weatherWidgetPos = p;
                 else if (id == "info") infoWidgetPos = p;
@@ -153,7 +216,7 @@ partial class VapePet
                 if (id == "weather") weatherWidgetSize = size.Value;
                 else if (id == "info") infoWidgetSize = size.Value;
                 else if (id == "music") musicWidgetSize = size.Value;
-                else quickWidgetSize = size.Value;
+                else if (id == "quick") quickWidgetSize = size.Value;
             }
             PositionWidgetRow();
             SaveSettings();
@@ -161,23 +224,26 @@ partial class VapePet
         return w;
     }
 
-    void SyncFloatingVisibility()
+    void SyncFloatingVisibility() { EnsureFloatingWidgets(); HudChanged(); }
+
+    void ShowFloatingWidgets()
     {
         if (weatherToggle != null) weatherToggle.Checked = wxShow;
         if (infoToggle != null) infoToggle.Checked = panelShow;
         if (networkToggle != null) networkToggle.Checked = panelShow;
-        if (mainNetworkToggle != null) mainNetworkToggle.Checked = panelShow && floatingWidgets;
+        if (mainNetworkToggle != null) mainNetworkToggle.Checked = panelShow;
         if (musicToggle != null) musicToggle.Checked = musicWidgetShow;
         if (quickToggle != null) quickToggle.Checked = quickWidgetShow;
         if (aliveToggle != null) aliveToggle.Checked = aliveWidgetShow;
         if (floatingToggle != null) floatingToggle.Checked = floatingWidgets;
         UpdateWeatherMenu();
-        if (!floatingWidgets || fsHidden) { HideFloatingWidgets(); return; }
+        if (!WidgetsAllowed) { HideFloatingWidgets(); return; }
         bool shown = SetWidgetVisible(weatherFloat, wxShow);
         shown |= SetWidgetVisible(infoFloat, panelShow);
         shown |= SetWidgetVisible(musicFloat, musicWidgetShow);
         shown |= SetWidgetVisible(quickFloat, quickWidgetShow);
         shown |= SetWidgetVisible(aliveFloat, aliveWidgetShow);
+        PositionFreshAlphaWidgets();
         PositionWidgetRow();
         if (shown && !MenuOpen && !NoteOver)
         {
@@ -243,7 +309,8 @@ partial class VapePet
     AliveMonitorSnapshot aliveMonitorSnapshot;
     float aliveSmoothEnergy, aliveSmoothJoy, aliveSmoothCuriosity, aliveSmoothCalm;
     bool aliveSmoothInitialized;
-    int AliveHeight() => aliveWidgetExpanded ? 640 : 268;
+    bool ExpandedAliveFits => uiPreviewData || PetScreen.WorkingArea.Height >= 648*DeviceDpi/96f;
+    int AliveHeight() => aliveWidgetExpanded && ExpandedAliveFits ? 640 : 268;
     static Rectangle AliveExpand(int width) => new Rectangle(width - 80, 6, 22, 23);
     static Rectangle AliveLike(int width, int height) => new Rectangle(12, height - 34, (width - 30) / 2, 24);
     static Rectangle AliveDislike(int width, int height) => new Rectangle(18 + (width - 30) / 2, height - 34, (width - 30) / 2, 24);
@@ -278,6 +345,11 @@ partial class VapePet
     {
         if (AliveExpand(width).Contains(point))
         {
+            if (alphaSession != null && !ExpandedAliveFits)
+            {
+                BeginInvoke((Action)ShowAliveInspector);
+                return;
+            }
             aliveWidgetExpanded = !aliveWidgetExpanded;
             SaveSettings();
             aliveFloat?.RefreshContent();
@@ -322,7 +394,7 @@ partial class VapePet
         {
             int cx = expand.X + 11, cy = expand.Y + 11;
             g.DrawLine(ep, cx - 5, cy, cx + 5, cy);
-            if (!aliveWidgetExpanded) g.DrawLine(ep, cx, cy - 5, cx, cy + 5);
+            if (r.Height < 640) g.DrawLine(ep, cx, cy - 5, cx, cy + 5);
         }
 
         using Font label = new Font("Segoe UI", 10f, GraphicsUnit.Pixel);
@@ -357,9 +429,22 @@ partial class VapePet
         TextRenderer.DrawText(g, "Причина: " + data.Reason, label, new Rectangle(13, 188, r.Width - 26, 28),
             Color.FromArgb(157, 172, 194), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
 
-        if (aliveWidgetExpanded)
+        if (r.Height >= 640)
         {
-            string[] rows = {
+            string[] rows = data.SchedulerState != null
+            ? [
+                "Checkpoint: " + data.Memory,
+                "Планы завершены: " + data.Completed,
+                "Анимации: " + data.AnimationCompleted + " / " + data.AnimationStarted,
+                "Отмены: " + data.AnimationCancelled + " · отказы: " + data.AnimationSkipped,
+                "Причина отмены: " + data.LastCancelReason,
+                "RAM: " + (data.RssBytes / 1048576.0).ToString("0.0") + " МБ · CPU: " +
+                    (data.CpuPercent >= 0 ? data.CpuPercent.ToString("0.0") + "%" : "—"),
+                "Ошибки: " + data.CaptureErrors + " · ручные анимации: " + data.ManualCompleted,
+                "Scheduler: " + data.SchedulerState,
+                "Director: " + data.DirectorState
+            ]
+            : new[] {
                 "Память: " + AliveMemoryText(data.Memory),
                 "ALIVE завершено: " + data.Completed + " · оценки: " + data.Feedback,
                 "Анимации: " + data.AnimationCompleted + " / запусков " + data.AnimationStarted,
@@ -377,7 +462,12 @@ partial class VapePet
                 g.DrawString(rows[i], small, color, new RectangleF(13, 216 + i * 21, r.Width - 26, 18),
                     new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
             }
-            TextRenderer.DrawText(g, "Привычки · " + data.Habits, label, new Rectangle(13, 408, r.Width - 26, 32),
+            if (data.SchedulerState != null)
+                TextRenderer.DrawText(g, (data.Plan ?? "Idle") + " • Scheduler " + data.SchedulerState +
+                    " • Director " + data.DirectorState, label, new Rectangle(13, 408, r.Width - 26, 34),
+                    Color.FromArgb(157, 172, 194), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            else
+                TextRenderer.DrawText(g, "Привычки · " + data.Habits, label, new Rectangle(13, 408, r.Width - 26, 32),
                 Color.FromArgb(157, 172, 194), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
             g.DrawString("Последние события анимаций", semibold, text, 13, 446);
             int shown = Math.Min(7, data.AnimationHistory?.Length ?? 0);
@@ -588,6 +678,7 @@ partial class VapePet
 
     void MusicWidgetClick(Point point, int width)
     {
+        if(alphaSession!=null)return;
         if (!HasMusicSession) return;
         Rectangle progress = MusicProgress(width);
         string pressed = null;
@@ -637,7 +728,7 @@ partial class VapePet
                 new RectangleF(47, 23, r.Width - 103, 14), text);
         }
 
-        if (!available) return;
+        if (!available || alphaSession != null) return;
         bool pressing = Environment.TickCount64 < musicPressedUntil;
         DrawMediaButton(g, MusicPrevious(r.Width), "prev", pressing && musicPressed == "prev");
         DrawMediaButton(g, MusicTransport(r.Width), mediaPlaying ? "pause" : "play", pressing && musicPressed == "toggle");
@@ -818,6 +909,7 @@ partial class VapePet
         {
             base.OnDpiChanged(e);
             ApplyCardSize();
+            KeepOnScreen();
             p.PositionWidgetRow();
             PresentCard();
         }
@@ -826,8 +918,8 @@ partial class VapePet
             (int)Math.Floor(point.Y / scale) - WidgetPadding);
 
         bool InRow => p.HasWidgetRow;
-        bool Pinned => InRow ? p.widgetRowPinned : p.pinnedWidgets.Contains(id);
-        bool ShowPin => !InRow || p.IsRowLeader(this);
+        bool Pinned => p.AlphaDocked || (InRow ? p.widgetRowPinned : p.pinnedWidgets.Contains(id));
+        bool ShowPin => !p.AlphaDocked && (!InRow || p.IsRowLeader(this));
 
         void TogglePin()
         {
@@ -847,6 +939,8 @@ partial class VapePet
             if (id == "alive" && Visible) p.RefreshAliveMonitor();
             PresentCard();
         }
+
+        internal bool LayoutInProgress => dragging || resizing;
 
         public void KeepOnScreen()
         {
@@ -1117,7 +1211,9 @@ partial class VapePet
             else if (id == "alive") p.AliveWidgetClick(logical, logicalWidth, logicalHeight);
             else if (id == "info")
             {
+                if (p.alphaSession!=null) return;
                 if (InfoExpand(logicalWidth).Contains(logical)) { p.BigOpen(); return; }
+                if (p.alphaSession!=null) return;
                 List<PRow> rows = p.PanelRows();
                 for (int i = 0; i < Math.Min(5, rows.Count); i++)
                     if (InfoRowBounds(i, logicalWidth).Contains(logical)) { rows[i].Click?.Invoke(); return; }
@@ -1127,9 +1223,7 @@ partial class VapePet
         static Point ClampToScreens(Point point, Size size)
         {
             Rectangle area = Screen.FromRectangle(new Rectangle(point, size)).WorkingArea;
-            return new Point(
-                Math.Clamp(point.X, area.Left, Math.Max(area.Left, area.Right - size.Width)),
-                Math.Clamp(point.Y, area.Top, Math.Max(area.Top, area.Bottom - size.Height)));
+            return FitWidget(area,point,size);
         }
     }
 }

@@ -98,10 +98,11 @@ partial class VapePet
 
     void CheckUpdate(bool manual)
     {
+        if (Rc2Profile.Active && (!ReleaseUpdate.Current.IsAlpha || !manual || Rc2Profile.Shadow)) return;
         if (updBusy) return;
         if (!RunningAsExe) { if (manual) LifeSay("Обновление доступно из VapePet.exe"); return; }
         updBusy = true;
-        string channel = ReleaseUpdate.Current.IsCandidate ? "RC" : "Stable";
+        string channel = ReleaseUpdate.Current.Channel;
         if (manual) LifeSay("Проверяю обновления " + channel + "…");
         string executable = Application.ExecutablePath;
         void OnUi(Action action) { try { BeginInvoke(action); } catch (InvalidOperationException) { } }
@@ -119,6 +120,14 @@ partial class VapePet
                     {
                         updBusy = false;
                         if (manual) LifeSay("Установлена последняя версия " + channel + " " + ReleaseUpdate.Current);
+                        return;
+                    }
+                    if (ReleaseUpdate.Current.IsAlpha && MessageBox.Show(this,
+                        "Установить " + release.Version + " в текущую папку Alpha и перезапустить VapePet?",
+                        "Обновления Alpha",MessageBoxButtons.YesNo,MessageBoxIcon.Question) != DialogResult.Yes)
+                    {
+                        ReleaseUpdate.RemoveStage(stage.Path);
+                        updBusy=false;
                         return;
                     }
                     ApplyUpdate(stage, release.Version);

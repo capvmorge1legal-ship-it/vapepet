@@ -1,3 +1,4 @@
+extern alias Foundation;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -87,6 +88,280 @@ internal static class AliveHeadless
             Console.Error.WriteLine(ex.Message);
         }
         return true;
+    }
+
+    internal static int AlphaSafety()
+    {
+        const string name = "twin.json";
+        var primary = Rc2Profile.PathIn("checkpoint",name);
+        var backup = Rc2Profile.PathIn("backup",name+".bak");
+        var report = Rc2Profile.PathIn("logs","safety.json");
+        if (File.Exists(primary) || File.Exists(backup) || File.Exists(report)) return 4;
+        var store = Rc2Profile.Checkpoints();
+        var twin = new Foundation::VapePet.Simulation.DigitalTwin();
+        string[] paths = [primary,backup,Rc2Profile.PathIn("temporary","checkpoint"),
+            Rc2Profile.DataPath("VapePet.txt"),Rc2Profile.DataPath("VapePet_alive_memory.json"),
+            report,Rc2Profile.PathIn("locks","writer.lock")];
+        if (paths.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 7) return 5;
+        int Wire() => JsonDocument.Parse(File.ReadAllBytes(primary)).RootElement.GetProperty("Version").GetInt32();
+        if (!store.Save(twin.CreateDocument()).Success || Wire()!=3 || store.Load()?.PendingInputs?.Length!=0) return 6;
+
+        var rng = new Random(19872);
+        string Payload(int length) => string.Create(length,rng,static (span,r) =>
+        {
+            for (int i=0;i<span.Length;i++)
+            {
+                int value=r.Next(0x0800,0xF800);
+                span[i]=(char)(value>=0xD800 ? value+0x800 : value);
+            }
+        });
+        for (int i=0;i<128;i++) if (!twin.Life.Companion.AddNote(Payload(2000),0).Success) return 7;
+        for (int i=0;i<64;i++) if (!twin.Life.Companion.AddTask(Payload(500)).Success) return 7;
+        for (int i=0;i<16;i++) twin.Life.Enqueue(new(1000+i,"diagnostic",Payload(32660)),false);
+        twin.Life.Enqueue(new(1020,"diagnostic",Payload(470)),false);
+        var expected=twin.CreateDocument();
+        if (!store.Save(expected).Success || Wire()!=4 || !File.Exists(backup) ||
+            !expected.PendingInputs.SequenceEqual(store.Load()?.PendingInputs ?? [])) return 8;
+        var bytes=File.ReadAllBytes(primary);
+        using (File.Open(backup,FileMode.Open,FileAccess.Read,FileShare.None))
+            if (store.Save(expected).Success) return 9;
+        if (!bytes.AsSpan().SequenceEqual(File.ReadAllBytes(primary))) return 10;
+        File.WriteAllText(primary,"{broken");
+        if (store.Load()?.PendingInputs?.Length!=0 || store.Status!="Recovered") return 11;
+        if (!store.Save(expected).Success || Wire()!=4) return 12;
+
+        var childStart = new ProcessStartInfo(Environment.ProcessPath){UseShellExecute=false,CreateNoWindow=true};
+        childStart.ArgumentList.Add("--alpha-safety");
+        childStart.ArgumentList.Add(Rc2Profile.DirectoryPath);
+        using var child=Process.Start(childStart);
+        if (!child.WaitForExit(10000) || child.ExitCode!=3) return 13;
+        File.WriteAllText(report,JsonSerializer.Serialize(new
+        {
+            Passed=true,Paths=paths,Formats=new[]{3,4},Pending=17,Recovered=true,
+            WriteFailurePreserved=true,SecondWriterExit=child.ExitCode
+        },ReportFormat));
+        return 0;
+    }
+
+    internal static int AlphaIntegration()
+    {
+        const string output = "integration.json";
+        var report=Rc2Profile.PathIn("logs",output);
+        if (File.Exists(report) || File.Exists(Rc2Profile.PathIn("checkpoint","twin.json"))) return 4;
+        var checks=new List<Check>();
+        using Process process=Process.GetCurrentProcess();
+        var stopwatch=Stopwatch.StartNew();
+        var startCpu=process.TotalProcessorTime;
+        var metrics=new Dictionary<string,object>();
+        void Run(string name,Action check)
+        {
+            try { check(); checks.Add(new(name,"PASS",null)); }
+            catch(Exception ex){ checks.Add(new(name,"FAIL",ex.ToString())); }
+        }
+
+        AnimationContext Context()=>new(AlivePersonality.Curious,AliveMode.Autonomous,new(.7f,.6f,.6f,.6f),
+            2,false,false,0,0,Walking:false,GaitTick:0);
+        var renderer=new AnimationScheduler(4187);
+        using var frame=new System.Drawing.Bitmap(64,64,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using var raster=System.Drawing.Graphics.FromImage(frame);
+        using var glyph=new System.Drawing.SolidBrush(System.Drawing.Color.Orange);
+        var presentedRuns=new HashSet<long>();
+        void Draw(VapePet.AlphaSession session)
+        {
+            var sample=session.Renderer.Sample(1);
+            if (sample.RunId==0) return;
+            // Exercise the actual RC1 pose and receipt adapter using an offscreen GDI surface.
+            raster.Clear(System.Drawing.Color.Transparent);
+            var position=new System.Drawing.PointF(32+sample.Pose.BodyX,32+sample.Pose.BodyY);
+            raster.FillEllipse(glyph,position.X-7,position.Y-7,14,14);
+            raster.Flush();
+            if (frame.GetPixel(Math.Clamp((int)position.X,0,63),Math.Clamp((int)position.Y,0,63)).A==0) return;
+            presentedRuns.Add(sample.RunId);
+            session.Host.Presented(sample,Foundation::VapePet.Core.ExecutionEvidence.Simulated);
+        }
+
+        var store=Rc2Profile.Checkpoints();
+        using (var session=new VapePet.AlphaSession(store,renderer,Context,Foundation::VapePet.Intelligence.PersonalityPreset.Curious))
+        {
+            var life=session.Life;
+            Run("Minimal composition and extension isolation",()=>
+            {
+                Require(life.Skills.Catalog.Count==8 && !life.Skills.Contains("focus.prepare"),"Package skill activated");
+                Require(!session.Command("extension.activate productivity.pack").Success,"Extension command succeeded");
+                life.Enqueue(new(life.Clock.NowMs,"extension.activate","productivity.pack"));
+                Require(!life.Bus.Publish(life.Bus.Create(700000,life.Clock.NowMs,Foundation::VapePet.Core.EventKind.ScenarioRequested,
+                    60,1,Foundation::VapePet.Core.EventSource.Manual,"productivity.pack")),"Extension event accepted");
+            });
+            Run("Autonomous decision through RC1 renderer and receipts",()=>
+            {
+                for (int i=0;i<800 && life.Scheduler.CompletedPlans==0;i++) { session.Step(); Draw(session); }
+                Require(life.Decisions>0 && life.Scheduler.CompletedPlans>0 && session.Director.Completed>0 &&
+                    session.Director.Completed==renderer.Completed && presentedRuns.Count>=session.Director.Completed &&
+                    life.Bus.Snapshot().Journal.Any(item=>item.Kind==Foundation::VapePet.Core.EventKind.AnimationCompleted &&
+                        item.Payload.EndsWith("|Simulated",StringComparison.Ordinal)), "No complete offscreen animation chain");
+                metrics["Autonomous"]=new { life.Decisions,life.Scheduler.CompletedPlans,session.Director.Completed,
+                    DistinctRenderedRuns=presentedRuns.Count };
+            });
+            Run("Owner command and manual run",()=>
+            {
+                Require(session.Command("Кот, включи тихий режим").Success,"Quiet command failed");
+                session.Step();
+                Require(life.Companion.State.QuietMode,"Quiet command never applied");
+                int done=life.Scheduler.CompletedPlans;
+                session.Input("interact","synthetic click");
+                for (int i=0;i<160&&life.Scheduler.CompletedPlans==done;i++) { session.Step(); Draw(session); }
+                Require(life.ManualStarts>0 && life.Scheduler.CompletedPlans>done && renderer.ManualCompleted>0,"Manual run missing");
+            });
+            Run("Missing and stale frames cannot complete a run",()=>
+            {
+                int completed=session.Director.Completed;
+                int cancelled=session.Director.Cancelled;
+                Require(session.Preview("curious"),"Preview proposal refused");
+                session.Step();
+                var stale=renderer.Sample(1);
+                for (int i=0;i<70;i++) session.Step();
+                Require(session.Director.Completed==completed && session.Director.Cancelled>cancelled,"Missing frames reported completion");
+                Require(session.Preview("purr"),"Second preview refused");
+                session.Step();
+                session.Host.Presented(stale,Foundation::VapePet.Core.ExecutionEvidence.Simulated);
+                Require(session.Director.Snapshot().PresentedFrames==0,"Stale frame accepted");
+                session.Stop("synthetic stop");
+                Require(!renderer.Active,"Renderer remained active");
+            });
+            Run("Monitor reads the active Brain and scheduler",()=>
+            {
+                Require(session.Preview("look_around"),"Monitor fixture refused");
+                session.Step();
+                var snapshot=VapePet.AlphaMonitor(session,process.WorkingSet64,-1);
+                Require(snapshot.Plan==life.Scheduler.Current?.Id && snapshot.DirectorState==session.Director.Current?.State.ToString() &&
+                    snapshot.Energy==life.Emotions.Energy && snapshot.Joy==life.Emotions.Joy &&
+                    snapshot.Personality=="Curious" && snapshot.RssBytes>0,"Monitor projection diverges");
+                metrics["Monitor"]=snapshot;
+                session.Stop("monitor fixture");
+            });
+            Run("UI commands reach Companion, Router, tasks and text toolkit",()=>
+            {
+                Require(session.Local("note","заметка Alpha 2").Success &&
+                    life.Companion.State.Notes.Any(n=>n.Text=="заметка Alpha 2"),"Note binding");
+                Require(session.Local("task","проверить панель").Success,"Task create");
+                var task=life.Companion.State.Tasks.Single(t=>t.Text=="проверить панель");
+                Require(session.Local("complete",task.Id).Success && task.Completed,"Task completion");
+                Require(session.Local("timer","5").Success && life.Companion.State.Timers.Any(t=>t.DueAtMs-life.Clock.NowMs==300000),
+                    "Timer did not use skill");
+                string id=life.Companion.State.Timers.Last().Id;
+                Require(session.Local("cancel-timer",id).Success && !life.Companion.State.Timers.Any(t=>t.Id==id),"Timer cancel");
+                Require(session.Local("focus","on").Success && life.Companion.State.QuietMode,"Focus on");
+                Require(session.Local("focus","off").Success && !life.Companion.State.QuietMode,"Focus off");
+                Require(session.Local("activity","4").Success && life.Companion.State.Activity==4,"Activity binding");
+                Require(session.Local("personality","Calm").Success && life.Personality.Preset==
+                    Foundation::VapePet.Intelligence.PersonalityPreset.Calm,"Personality binding");
+                Require(VapePet.AlphaSession.Transform("trim-spaces","  один   два  ")=="один два","Text result");
+                Require(session.Local("scenario","groom").Success && life.Scheduler.Current?.Id=="groom_sequence","Manual scenario binding");
+                session.Stop("Alpha 2 UI probe");
+                session.Local("personality","Curious");
+            });
+            Run("Autonomy settings govern the existing scheduler",()=>
+            {
+                session.ConfigureAutonomy(false,2,2);
+                int before=life.Decisions;
+                for(int i=0;i<200;i++)session.Step();
+                Require(life.Decisions==before,"Brain started independently with autonomy disabled");
+                session.Input("interact","autonomy probe");
+                session.Step();
+                Require(life.Scheduler.Current?.Id=="manual_interaction","Manual input suppressed");
+                session.Stop("policy probe");
+                session.ConfigureAutonomy(true,1,0);
+                long remaining=life.CaptureTwinState().NextAutonomousMs-life.Clock.NowMs;
+                session.ConfigureAutonomy(true,0,0);
+                Require(remaining>0 && life.CaptureTwinState().NextAutonomousMs-life.Clock.NowMs==remaining*2,
+                    "Frequency did not change the existing decision deadline");
+                session.ConfigureAutonomy(true,1,0);
+                for(int i=0;i<500;i++)session.Step();
+                Require(life.Decisions==before,"Independence ignored time since manual contact");
+                session.ConfigureAutonomy(true,2,2);
+                for(int i=0;i<400 && life.Decisions==before;i++) { session.Step(); Draw(session); }
+                Require(life.Decisions>before,"Autonomy did not resume");
+                session.Stop("policy probe end");
+            });
+            Run("Intensity changes the RC1 pose and CPU uses a sampled interval",()=>
+            {
+                var low=new AnimationScheduler(93);
+                var high=new AnimationScheduler(93);
+                var context=Context();
+                Require(low.StartAlpha("full_stretch",context with {Activity=0},AnimationOrigin.Manual,40) &&
+                    high.StartAlpha("full_stretch",context with {Activity=4},AnimationOrigin.Manual,40),"Intensity fixture");
+                for(int i=0;i<18;i++)
+                {
+                    low.Tick(context with {Activity=0});
+                    high.Tick(context with {Activity=4});
+                }
+                Require(low.Frame!=high.Frame && VapePet.CpuPercent(1000,TimeSpan.FromMilliseconds(200),4)==5 &&
+                    VapePet.CpuPercent(0,TimeSpan.Zero,4)==-1,"Pose or CPU sample did not differ");
+            });
+            Run("Renderer history and evidence remain distinct from errors",()=>
+            {
+                var snapshot=VapePet.AlphaMonitor(session,process.WorkingSet64,-1);
+                Require(snapshot.AnimationCompleted>0 && snapshot.AnimationHistory.Length>0 &&
+                    snapshot.AnimationEvidence.Any(e=>e.EndsWith("|Simulated",StringComparison.Ordinal)) &&
+                    !snapshot.AnimationEvidence.Any(e=>e.EndsWith("|Live",StringComparison.Ordinal)),
+                    "Completed receipts missing or incorrectly labelled");
+            });
+            Run("Dock bounds, saved positions and offline previews at 100/125/150 percent",()=>
+            {
+                foreach(int dpi in new[]{100,125,150})
+                {
+                    var area=new System.Drawing.Rectangle(-1600,0,1600,900);
+                    var sizes=new[]{112,98,120,268}.Select(height=>new System.Drawing.Size(248*dpi/100,height*dpi/100)).ToArray();
+                    var positions=VapePet.DockWidgets(area,sizes,12*dpi/100);
+                    var boxes=positions.Select((position,index)=>new System.Drawing.Rectangle(position,sizes[index])).ToArray();
+                    for(int i=0;i<boxes.Length;i++)
+                        Require(area.Contains(boxes[i]) && !boxes.Take(i).Any(box=>box.IntersectsWith(boxes[i])),"Dock bounds overlap");
+                    var old=new System.Drawing.Point(2000,-500);
+                    string temporarySettings=Rc2Profile.PathIn("settings","layout-test.txt");
+                    Rc2Profile.SaveSettingsText("layout-test.txt",VapePet.WidgetPoint(old));
+                    Require(VapePet.ParseWidgetPoint(File.ReadAllText(temporarySettings))==old,"Persisted placement changed");
+                    Require(VapePet.ParseWidgetPoint(VapePet.WidgetPoint(old))==old &&
+                        area.Contains(new System.Drawing.Rectangle(VapePet.FitWidget(area,old,sizes[0]),sizes[0])),
+                        "Relayout or coordinate persistence failed");
+                    VapePet.RenderAlphaPreview(session,dpi,Rc2Profile.PathIn("logs",$"alpha2-{dpi}.png"));
+                }
+            });
+            session.Input("note","restored Alpha note");
+        }
+
+        Run("Disposal saves pending work and releases renderer",()=>
+        {
+            Require(!renderer.Active,"Renderer not released");
+            var document=store.Load();
+            Require(document!=null && document.PendingInputs.Any(x=>x.Payload=="restored Alpha note"),"Pending input not saved");
+        });
+        Run("Restore and Shadow isolate the real adapter",()=>
+        {
+            using var shadow=new VapePet.AlphaSession(store,new AnimationScheduler(4187),Context,
+                Foundation::VapePet.Intelligence.PersonalityPreset.Balanced,shadow:true);
+            shadow.Step();
+            Require(shadow.Life.Companion.State.Notes.Any(n=>n.Text=="restored Alpha note") &&
+                shadow.Life.Personality.Preset==Foundation::VapePet.Intelligence.PersonalityPreset.Curious &&
+                shadow.Life.Skills.Catalog.Count==8 && shadow.Life.Companion.State.Activity==4 &&
+                shadow.Life.Companion.State.Tasks.Any(t=>t.Completed && t.Text=="проверить панель"),"Restore diverged");
+            shadow.Input("interact");
+            shadow.Step();
+            Require(shadow.Director.ShadowProposals>0 && shadow.Host.SubmitCount==0 && shadow.Host.CancelCount==0 &&
+                shadow.Host.PollCount==0,"Shadow controlled the host");
+        });
+
+        stopwatch.Stop();
+        process.Refresh();
+        var cpu=(process.TotalProcessorTime-startCpu).TotalMilliseconds;
+        using var executable=File.OpenRead(Environment.ProcessPath);
+        int failed=checks.Count(c=>c.Status=="FAIL");
+        File.WriteAllText(report,JsonSerializer.Serialize(new
+        {
+            pass=checks.Count-failed,fail=failed,checks,metrics,sha256=Convert.ToHexString(SHA256.HashData(executable)).ToLowerInvariant(),
+            elapsedMs=stopwatch.Elapsed.TotalMilliseconds,cpuMs=cpu,workingSetBytes=process.WorkingSet64,
+            peakWorkingSetBytes=process.PeakWorkingSet64,evidence="Simulated / offscreen GDI"
+        },ReportFormat));
+        return failed==0 ? 0 : 1;
     }
 
     static bool TryReportPath(string[] args, out string path)

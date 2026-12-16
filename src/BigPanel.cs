@@ -504,24 +504,62 @@ partial class VapePet
         try { File.AppendAllText(Rc2Profile.DataPath("VapePet_crash.log"), DateTime.Now + "\r\n" + ex + "\r\n\r\n", Encoding.UTF8); } catch { }
     }
 
-    public static void Start()
+    internal static bool Start(Action<string> trace, Action<Action<string>> entry = null)
     {
-        bool created;
-        using (Mutex m = new Mutex(true, Rc2Profile.MutexName, out created))
+        trace("Acquiring Alpha runtime mutex");
+        using var mutex = new Mutex(true, Rc2Profile.MutexName, out bool created);
+        if (!created) return false;
+        try
         {
-            if (!created) return;
-            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);      // windows-1251 для ЦБ
-            Application.SetHighDpiMode(HighDpiMode.SystemAware);
-            Application.SetDefaultFont(new Font(new FontFamily("Microsoft Sans Serif"), 8.25f));   // как было в .NET Framework — окна не «поедут»
-            float dpi = 96;
-            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
-            Application.EnableVisualStyles();
-            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-            Application.ThreadException += delegate (object o, ThreadExceptionEventArgs e) { CrashLog(e.Exception); };
-            AppDomain.CurrentDomain.UnhandledException += delegate (object o, UnhandledExceptionEventArgs e) { CrashLog(e.ExceptionObject as Exception); };
+            trace("Alpha runtime mutex acquired");
+            (entry ?? OpenMainWindow)(trace);
+            return true;
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    static void OpenMainWindow(Action<string> trace)
+    {
+        trace("Initializing WinForms");
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        Application.SetDefaultFont(new Font(new FontFamily("Microsoft Sans Serif"), 8.25f));
+        float dpi = 96;
+        using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero)) dpi = graphics.DpiX;
+        Application.EnableVisualStyles();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        bool shown = false;
+        Exception startupError = null;
+        ThreadExceptionEventHandler threadError = (_, e) =>
+        {
+            CrashLog(e.Exception);
+            if (shown) return;
+            startupError = e.Exception;
+            Application.ExitThread();
+        };
+        UnhandledExceptionEventHandler fatalError = (_, e) => CrashLog(e.ExceptionObject as Exception);
+        Application.ThreadException += threadError;
+        AppDomain.CurrentDomain.UnhandledException += fatalError;
+        try
+        {
+            trace("Creating main window");
             using var pet = new VapePet(dpi);
-            pet.Shown += delegate { pet.BeginInvoke((Action)ReleaseUpdate.MarkApplicationReady); };
+            trace("Main window constructed");
+            pet.Shown += (_, _) =>
+            {
+                shown = true;
+                trace("Main window Shown");
+                pet.BeginInvoke((Action)ReleaseUpdate.MarkApplicationReady);
+            };
+            trace("Entering Application.Run");
             Application.Run(pet);
+            trace("Application.Run returned");
+            if (!shown) throw new InvalidOperationException("The message loop returned before the main window was shown.", startupError);
+        }
+        finally
+        {
+            Application.ThreadException -= threadError;
+            AppDomain.CurrentDomain.UnhandledException -= fatalError;
         }
     }
 }

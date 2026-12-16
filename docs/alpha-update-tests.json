@@ -1,0 +1,30 @@
+{
+  "channelFiltering": true,
+  "downgradeRejected": true,
+  "corruptDownloadRejected": true,
+  "cases": [
+    {
+      "scenario": "pass",
+      "initialSHA256": "292354975fba4b9d22e960dc656d15f4041531ccc1b93218e44ae3fcb5dd9e88",
+      "installedSHA256": "28754e1e8513451d807b9e9e158a18f5b4e7226c748fe13eb1e1367beb786e19",
+      "backupVerified": true,
+      "profileRestored": true,
+      "failedReleaseBlocked": false
+    },
+    {
+      "scenario": "fail",
+      "initialSHA256": "292354975fba4b9d22e960dc656d15f4041531ccc1b93218e44ae3fcb5dd9e88",
+      "installedSHA256": "292354975fba4b9d22e960dc656d15f4041531ccc1b93218e44ae3fcb5dd9e88",
+      "backupVerified": false,
+      "profileRestored": true,
+      "failedReleaseBlocked": true
+    }
+  ],
+  "dependencies": [
+    "D3DCompiler_47_cor3.dll",
+    "PenImc_cor3.dll",
+    "PresentationNative_cor3.dll",
+    "vcruntime140_cor3.dll",
+    "wpfgfx_cor3.dll"
+  ]
+}

@@ -113,10 +113,7 @@ partial class VapePet
 
     internal static string BrowserMusicKeyPath(string legacyDirectory = null)
     {
-        const string fileName = "VapePet_music_bridge.key";
-        string path = Rc2Profile.DataPath(fileName);
-        if (!Rc2Profile.Active || File.Exists(path)) return path;
-        return Path.Combine(legacyDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), fileName);
+        return Rc2Profile.DataPath("VapePet_music_bridge.key");
     }
 
     void StartBrowserMusic()

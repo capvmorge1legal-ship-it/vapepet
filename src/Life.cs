@@ -374,6 +374,7 @@ partial class VapePet
 
     public bool StartChase(bool force)
     {
+        if (Rc2Profile.Active) return false;
         if (chasing || roaming || mode != 0 || pendingMode >= 0 || egg != null || dragging || musicT > 0 || movieT > 0) return false;
         if (!force && (me.Hidden || me.Jumping)) return false;
         if (sleeping) { sleeping = false; me.Lying = false; }

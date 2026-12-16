@@ -1,3 +1,4 @@
+extern alias Foundation;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -180,6 +181,12 @@ public partial class VapePet : Form
         me.Id = 0; me.Vape = true;
         me.MainC = pal['O']; me.BellyC = pal['W']; me.Stripes = true; me.IrisC = Color.FromArgb(130, 200, 70); me.Outfit = 1; me.C1 = Color.FromArgb(40, 42, 56);
         me.X = Width / 3;
+        if (!preview)
+        {
+            alphaSession = new AlphaSession(Rc2Profile.Checkpoints(),animationScheduler,AliveAnimationContext,
+                (Foundation::VapePet.Intelligence.PersonalityPreset)(int)ValidAlivePersonality(),Rc2Profile.Shadow);
+            alphaSession.ConfigureAutonomy(petOptions.AlphaAutonomy,petOptions.AlphaFrequency,petOptions.AlphaIndependence);
+        }
 
         ToolStripManager.Renderer = new DarkMenuRenderer();
         menu = new ContextMenuStrip();
@@ -351,17 +358,17 @@ public partial class VapePet : Form
                 accumulator -= logicMs;
                 CaptureMotion();
                 long pf0 = prof ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                try { MenuClickAway(); GameGuard(); Step(); }
+                try { MenuClickAway(); Step(); }
                 catch (Exception ex) { GuardLog("step", ex); }
                 bool menuUp = MenuOpen;
                 menuThrottleT = menuUp ? menuThrottleT + 1 : 0;
-                try { UpdateTick(); } catch { }
+                if (alphaSession == null) try { UpdateTick(); } catch { }
                 if (prof) ProfAdd(0, pf0);
     
                 if (++fsCheckT >= 30) { fsCheckT = 0; FullscreenCheck(); }
                 bool calm = !menuUp && CalmNow();
                 calmT = calm ? calmT + 1 : 0;
-                try
+                if (alphaSession == null) try
                 {
                     if (roamSoon > 0 && --roamSoon == 0 && !StartRoam(true) && (pendingMode >= 0 || mode == 0)) roamSoon = 15;
                     if (roaming) { RoamStep(); }
@@ -392,13 +399,43 @@ public partial class VapePet : Form
             if (prof) ProfTick();
         };
         if (preview) return;
-        FormClosed += delegate { SaveAlive(); musicAudio.Shutdown(); DisposeFloatingWidgets(); DisposeMenus(); };
-        Shown += delegate { PrepareMenus(); };
-        Microsoft.Win32.SystemEvents.SessionSwitch += delegate { needReset = 3; };
-        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { needReset = 3; };
-        Microsoft.Win32.SystemEvents.PowerModeChanged += delegate { needReset = 3; };
+        Microsoft.Win32.SessionSwitchEventHandler sessionChanged = delegate { needReset = 3; };
+        EventHandler displayChanged = delegate { needReset = 3; };
+        Microsoft.Win32.PowerModeChangedEventHandler powerChanged = delegate { needReset = 3; };
+        FormClosed += delegate
+        {
+            Microsoft.Win32.SystemEvents.SessionSwitch -= sessionChanged;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= displayChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= powerChanged;
+            timer.Stop();
+            timer.Dispose();
+            try { alphaSession.Dispose(); if (alphaSession.StorageError != null) CrashLog(new IOException(alphaSession.StorageError)); }
+            finally
+            {
+                musicAudio.Shutdown();
+                DisposeFloatingWidgets();
+                DisposeMenus();
+                buf?.Dispose();
+                buf2?.Dispose();
+                buf3?.Dispose();
+                hudBuf?.Dispose();
+                hudCache?.Dispose();
+                mediaArtwork?.Dispose();
+                mediaArtwork=null;
+                chatForm?.Dispose();
+            }
+        };
+        Shown += delegate
+        {
+            PrepareMenus();
+            if (wxShow) TryLoadWeatherCache(WeatherCachePath);
+            EnsureFloatingWidgets();
+        };
+        Microsoft.Win32.SystemEvents.SessionSwitch += sessionChanged;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += displayChanged;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += powerChanged;
         timer.Start();
-        Shown += delegate { if (wxShow) FetchWeather(); };
+
     }
 
     // Previous simulation positions are used only for presentation, never for decisions.

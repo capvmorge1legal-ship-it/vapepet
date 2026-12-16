@@ -676,6 +676,7 @@ partial class VapePet
 
     void SpeedTest()
     {
+        if(alphaSession!=null)return;
         if (speedRunning) return;
         speedRunning = true;
         Say("Замеряю скорость…", me.X, CatTop(me) - U(1), 'U');
@@ -970,6 +971,7 @@ partial class VapePet
 
     void OpenVpnApp()
     {
+        if(alphaSession!=null)return;
         try { if (vpnAppPath != null && File.Exists(vpnAppPath)) { ShellOpen(vpnAppPath); return; } } catch { }
         string h = @"C:\Program Files\FlyFrogLLC\Happ\Happ.exe";
         try { if (File.Exists(h)) ShellOpen(h); else VpnCheck(true); } catch { }
@@ -993,6 +995,16 @@ partial class VapePet
 
     List<PRow> PanelRows()
     {
+        if(alphaSession!=null)
+        {
+            bool online=System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
+            return
+            [
+                new PRow { Text=online ? "Сетевой интерфейс доступен" : "Нет активной сети",
+                    Dot=online ? Color.FromArgb(90,210,120) : Color.FromArgb(240,190,60) },
+                new PRow { Text="VPN · управление отключено",Dot=Color.FromArgb(150,156,175) }
+            ];
+        }
         List<PRow> rows = new List<PRow>();
         PRow r;
         if (netWatch)

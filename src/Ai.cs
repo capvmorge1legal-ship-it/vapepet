@@ -233,6 +233,13 @@ partial class VapePet
 
     void AskAI(string q, bool card)
     {
+        if (alphaSession != null)
+        {
+            var result=alphaSession.Command(q);
+            ChatAppend("Кот",result.Message,Color.FromArgb(255,170,80));
+            if (card) ShowCard(q,result.Message,true);
+            return;
+        }
         if (aiBusy) { if (card) ShowCard(q, "Погоди, я ещё прошлый вопрос обдумываю...", false); return; }
         ChatAppend("Вы", q, Color.FromArgb(120, 190, 255));
         if (aiKey.Length == 0)
@@ -345,6 +352,7 @@ partial class VapePet
 
     void Speak(string text)
     {
+        if (Rc2Profile.Active) return;
         if (!aiVoice) return;
         StopSpeak();
         if (cloneVoice && File.Exists(Path.Combine(voiceDir, "server.py"))) { SpeakClone(text); return; }
@@ -368,6 +376,7 @@ partial class VapePet
 
     void EnsureVoiceServer(bool async)
     {
+        if (Rc2Profile.Active) return;
         WaitCallback job = delegate
         {
             try
@@ -409,6 +418,7 @@ partial class VapePet
 
     void SpeakClone(string text)
     {
+        if (Rc2Profile.Active) return;
         int gen = ++speakGen;
         string t = text.Replace("=^.^=", " мур! ").Replace("♥", " ").Replace(":)", " ");
         t = Regex.Replace(t, @"https?://\S+", "ссылка");
